@@ -1,0 +1,67 @@
+/* Royals WebP-Konverter – Videos: Fenster „Videos verkleinern“, Status-Etiketten, Tabelle im Abschnitt „Videos“, Feld in den
+   Dateidetails. Rot wie der Fortschrittsbalken der Bild-Umstellung (#e3001b). */
+
+/* Fenster unten rechts – ueber Medien-Dialog (160000) und Customizer (500000). */
+.rv-panel{position:fixed;right:20px;bottom:20px;z-index:600000;width:420px;max-height:min(70vh,560px);display:flex;flex-direction:column;background:#fff;border:1px solid #dcdcde;border-top:4px solid #e3001b;border-radius:6px;box-shadow:0 12px 32px rgba(0,0,0,.22);font-size:13px;color:#1d2327}
+.rv-panel[hidden]{display:none}
+.rv-panel__head{display:flex;align-items:center;justify-content:space-between;padding:10px 12px 8px 14px;border-bottom:1px solid #f0f0f1}
+.rv-panel__head strong{font-size:14px}
+.rv-panel__close{width:32px;height:32px;border:0;border-radius:4px;background:transparent;font-size:22px;line-height:1;color:#50575e;cursor:pointer}
+.rv-panel__close:hover,.rv-panel__close:focus-visible{background:#f0f0f1;color:#1d2327}
+.rv-panel__list{overflow:auto;padding:4px 0}
+.rv-item{display:flex;gap:12px;padding:10px 14px;border-bottom:1px solid #f0f0f1}
+.rv-item:last-child{border-bottom:0}
+.rv-item__thumb{flex:0 0 72px;height:44px;border-radius:4px;background:#1d2327 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23a7aaad'%3E%3Cpath d='M8 5v14l11-7z'/%3E%3C/svg%3E") center/20px no-repeat;overflow:hidden}
+.rv-item__thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.rv-item__body{flex:1;min-width:0}
+.rv-item__name{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rv-item__size{color:#50575e;font-variant-numeric:tabular-nums;margin-top:1px}
+.rv-item__state{margin-top:4px;font-variant-numeric:tabular-nums}
+.rv-item__note{margin-top:4px;padding:4px 8px;border-left:3px solid #dba617;background:#fcf9e8}
+.rv-item__actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.rv-item__actions:empty{display:none}
+/* Auswahl je Video: Auflösung, Qualität, Ton, geschätzte Größe */
+.rv-opts{display:flex;flex-wrap:wrap;align-items:flex-end;gap:6px 10px;margin-top:8px}
+.rv-opts[hidden],.rv-item__est[hidden]{display:none}
+.rv-opts__field{display:flex;flex-direction:column;gap:2px;font-size:12px;color:#50575e}
+.rv-opts__field select{min-width:0;max-width:150px;min-height:30px;font-size:13px}
+.rv-opts__check{display:flex;align-items:center;gap:4px;min-height:30px;font-size:13px}
+.rv-item__est{margin-top:6px;font-variant-numeric:tabular-nums;font-weight:600}
+.rv-opts__extras{display:flex;flex-wrap:wrap;gap:0 14px;width:100%}
+.rv-item__sub{margin-top:3px;font-size:12px;color:#50575e;font-variant-numeric:tabular-nums}
+.rv-item__sub[hidden]{display:none}
+.rv-item__est.is-warn{color:#b32d2e}
+.rv-bar{height:6px;margin-top:6px;border-radius:3px;background:#e3e3e3;overflow:hidden}
+.rv-bar[hidden]{display:none}
+.rv-bar span{display:block;height:100%;width:0;background:#e3001b;transition:width .25s linear}
+.rv-item.is-ok .rv-item__state{color:#00731b;font-weight:600}
+.rv-item.is-error .rv-item__state{color:#b32d2e;font-weight:600}
+.rv-item.is-muted .rv-item__state,.rv-item.is-note .rv-item__state{color:#50575e}
+@media (max-width:600px){.rv-panel{left:8px;right:8px;bottom:8px;width:auto}}
+@media (prefers-reduced-motion:reduce){.rv-bar span{transition:none}}
+
+/* Status-Etiketten */
+.rv-chip{display:inline-block;padding:2px 8px;border-radius:10px;font-size:12px;line-height:1.5;font-weight:600;white-space:nowrap;background:#f0f0f1;color:#3c434a}
+.rv-chip--done{background:#edfaef;color:#00731b}
+.rv-chip--big{background:#fcf0f1;color:#b32d2e}
+.rv-chip--ok{background:#f0f6fc;color:#135e96}
+.rv-chip--missing{background:#fcf0f1;color:#8a2424}
+
+/* Abschnitt „Videos“ */
+.rv-section .rv-radio{display:inline-block;margin:0 18px 4px 0}
+.rv-section .rv-support{max-width:760px;padding:8px 12px;border-left:4px solid #dba617;background:#fcf9e8}
+.rv-table{max-width:1100px}
+.rv-table td{vertical-align:middle}
+.rv-table .rv-thumb{width:72px}
+.rv-table .rv-thumb img{display:block;width:64px;height:36px;object-fit:cover;border-radius:3px;background:#1d2327}
+.rv-table .rv-thumb .dashicons{width:64px;height:36px;font-size:26px;line-height:36px;border-radius:3px;background:#1d2327;color:#a7aaad;text-align:center}
+.rv-table .rv-file{color:#646970;font-size:12px;word-break:break-all}
+.rv-table td:nth-child(3),.rv-table td:nth-child(4),.rv-table td:nth-child(5),.rv-table td:nth-child(6){font-variant-numeric:tabular-nums;white-space:nowrap}
+.rv-table .rv-actions{white-space:nowrap;text-align:right}
+.rv-table .rv-actions .button{margin:2px 0 2px 4px}
+@media (max-width:782px){.rv-table thead{display:none}.rv-table tr{display:grid;grid-template-columns:72px 1fr;gap:4px 10px;padding:8px 0}.rv-table td{display:block;padding:2px 8px}.rv-table td.rv-thumb{grid-row:span 7}.rv-table .rv-actions{text-align:left}.rv-table .rv-actions .button{margin:2px 4px 2px 0}}
+
+/* Feld „Video“ in den Dateidetails */
+.rv-field p{margin:0 0 6px}
+.rv-field .rv-chip{margin-left:4px}
+.rv-field__actions .button{margin:0 6px 4px 0}

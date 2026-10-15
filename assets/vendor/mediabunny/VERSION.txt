@@ -1,0 +1,2 @@
+Mediabunny 1.61.3 (https://mediabunny.dev, MPL-2.0), unveraendert aus dem npm-Paket: dist/bundles/mediabunny.min.mjs, hier als mediabunny.min.js (jeder Server liefert .js als JavaScript aus).
+Wird nur geladen, wenn ein Video verkleinert wird (import() in assets/video.js).
