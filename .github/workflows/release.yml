@@ -1,0 +1,37 @@
+name: Release
+
+# Update-Kanal (Konzept-Update-Kanal-GitHub.md): Tag „theme-<version>“ oder „<plugin>-<version>“ → Zip „<slug>.zip“ am Release.
+# Gleiche Datei in allen Code-Repos: Theme unter themes/royals-light, gebundene Plugins unter plugins/<slug>, sonst Repo-Wurzel.
+on:
+  push:
+    tags: ['theme-*', 'royals-*']
+
+permissions:
+  contents: write
+
+jobs:
+  paket:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Zip bauen und Release anlegen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -eu
+          ver="${TAG##*-}"
+          case "$TAG" in
+            theme-*) slug=royals-light; dir=themes/royals-light; kopf="$dir/style.css" ;;
+            *) slug="${TAG%-*}"
+               if git cat-file -e "HEAD:plugins/$slug" 2>/dev/null; then dir="plugins/$slug"; else dir=.; fi
+               kopf="$dir/$slug.php" ;;
+          esac
+          [ -f "$kopf" ] || { echo "::error::$kopf fehlt – passt der Tag zum Repo?"; exit 1; }
+          grep -Eq "^[[:space:]/*#@]*Version:[[:space:]]*${ver}[[:space:]]*$" "$kopf" || { echo "::error::Version im Kopf von $kopf ist nicht $ver"; exit 1; }
+          grep -Eq "^[[:space:]/*#@]*Update URI:[[:space:]]*https://github.com/${GITHUB_REPOSITORY}[[:space:]]*$" "$kopf" || echo "::warning::$kopf ohne Update URI auf dieses Repo – die Live-Seite sieht dieses Release nicht"
+          if [ "$dir" = . ]; then baum=HEAD; else baum="HEAD:$dir"; fi
+          git archive --format=zip --prefix="$slug/" -o "$slug.zip" "$baum"
+          zip -dq "$slug.zip" "$slug/.github/*" "$slug/.gitignore" >/dev/null 2>&1 || true
+          unzip -l "$slug.zip" | tail -1
+          gh release create "$TAG" "$slug.zip" --title "$TAG" --notes "Paket $slug $ver (Update-Kanal). Änderungen: README bzw. readme.txt."

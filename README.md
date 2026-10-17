@@ -75,5 +75,5 @@ wp royals-webp dupes undo <kopie>... | --all
 ## Repo und Verweise (15.10.2026)
 
 Eigenes privates Repo: https://github.com/Infactionfreddy/royals-webp-converter. Tag je Version: `royals-webp-converter-<version>`, der Workflow
-`.github/workflows/pruefen.yml` prüft die PHP-Syntax bei jedem Push. Das Theme Royals Light ruft `royals_webp_video_sources()` und `royals_webp_video_extras()` für Hero-Videos auf (abgesichert mit `function_exists`). Dieses Plugin nutzt die Klasse `RMF_Folders` aus Royals Medien-Ordner (`royals-media-folders`) für die Ordnerablage. Rechte kommen über den Filter `royals_webp_capability` aus Royals Gruppen & Rechte.
+`.github/workflows/pruefen.yml` prüft die PHP-Syntax bei jedem Push. Ein Tag baut über `.github/workflows/release.yml` ein Release mit `<slug>.zip` (Update-Kanal, mu-Plugin `royals-updater` im Repo `royals-light`); Tags setzt nur Freddy. Das Theme Royals Light ruft `royals_webp_video_sources()` und `royals_webp_video_extras()` für Hero-Videos auf (abgesichert mit `function_exists`). Dieses Plugin nutzt die Klasse `RMF_Folders` aus Royals Medien-Ordner (`royals-media-folders`) für die Ordnerablage. Rechte kommen über den Filter `royals_webp_capability` aus Royals Gruppen & Rechte.
 Theme und gebundene Plugins: https://github.com/Infactionfreddy/royals-light.
