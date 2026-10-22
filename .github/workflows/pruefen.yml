@@ -16,3 +16,18 @@ jobs:
           set -e
           find . -name '*.php' -print0 | xargs -0 -n1 php -l > /dev/null
           echo "Syntax in Ordnung"
+      - name: Sicherheitsregeln (WordPress Coding Standards)
+        # Escaping, Nonces, Eingaben säubern, SQL vorbereiten, sichere Weiterleitung. Funde stehen im Protokoll; rot nur, wenn es
+        # mehr sind als in .github/phpcs-grenze.txt (Stand bei Einführung 22.10.2026). Nach dem Beheben die Grenze senken.
+        run: |
+          composer global config --no-interaction allow-plugins.dealerdirect/phpcodesniffer-composer-installer true
+          composer global require --quiet --no-interaction wp-coding-standards/wpcs:3.4.1
+          phpcs="$(composer global config home 2>/dev/null)/vendor/bin/phpcs"
+          regeln=WordPress.Security.EscapeOutput,WordPress.Security.NonceVerification,WordPress.Security.ValidatedSanitizedInput,WordPress.Security.SafeRedirect,WordPress.DB.PreparedSQL,WordPress.DB.PreparedSQLPlaceholders
+          set -- --standard=WordPress --sniffs="$regeln" --extensions=php --ignore='*/vendor/*' -q .
+          "$phpcs" "$@" --report=full || true
+          n=$("$phpcs" "$@" --report=json | jq '.totals.errors + .totals.warnings')
+          grenze=$(cat .github/phpcs-grenze.txt)
+          echo "Funde: $n, Grenze: $grenze"
+          if [ "$n" -gt "$grenze" ]; then echo "::error::$n Funde der Sicherheitsregeln, erlaubt sind $grenze. Neue Funde im Protokoll oben beheben."; exit 1; fi
+          if [ "$n" -lt "$grenze" ]; then echo "::notice::Nur noch $n Funde, .github/phpcs-grenze.txt auf $n senken."; fi
