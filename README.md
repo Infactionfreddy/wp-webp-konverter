@@ -1,6 +1,8 @@
-# Royals WebP-Konverter
+# WP WebP-Konverter
 
-Eigenes Plugin für potsdamroyals.de. Keine externen Aufrufe; einzige Fremdbibliothek ist Mediabunny (MPL-2.0, lokal unter `assets/vendor/mediabunny/`) für Videos im Browser. Bedien-Doku für das Team: `PRO Wordpress/Doku/Handbuch/Medien-WebP-Duplikate-Suche.md`.
+(bis 1.2.0 „Royals WebP-Konverter“)
+
+Eigenes Plugin für jede WordPress-Seite (getestet mit Vereinsseite und WooCommerce-Shop). Keine externen Aufrufe; einzige Fremdbibliothek ist Mediabunny (MPL-2.0, lokal unter `assets/vendor/mediabunny/`) für Videos im Browser. Bedien-Doku für das Team: `PRO Wordpress/Doku/Handbuch/Medien-WebP-Duplikate-Suche.md`.
 
 ## Was es tut
 
@@ -34,7 +36,7 @@ Eigenes Plugin für potsdamroyals.de. Keine externen Aufrufe; einzige Fremdbibli
 
 | | |
 |---|---|
-| Dateien | `royals-webp-converter.php` (Konverter, Seite, CLI), `includes/class-royals-webp-uploads.php` (Upload, Größen, Felder), `includes/class-royals-webp-duplicates.php` (Duplikate), `includes/class-royals-webp-videos.php` + `assets/video.js`/`video.css` (Videos), `assets/vendor/mediabunny/` |
+| Dateien | `wp-webp-konverter.php` (Konverter, Seite, CLI), `includes/class-royals-webp-uploads.php` (Upload, Größen, Felder), `includes/class-royals-webp-duplicates.php` (Duplikate), `includes/class-royals-webp-videos.php` + `assets/video.js`/`video.css` (Videos), `assets/vendor/mediabunny/` |
 | Optionen | `royals_webp_settings` (quality, only_smaller, batch), `royals_webp_video` (max_res, quality, audio, auto), `royals_webp_log` (Umstellungen), `royals_webp_dupes` (Gruppen), `royals_webp_dupes_ignore` („kein Duplikat“), `royals_webp_version` |
 | Postmeta | `_royals_video` (Video: source upload/bestand, orig, backup, file, bytes, time, settings, stats), `_royals_video_poster` (Standbild → Video), `_royals_webp_converted`, `_royals_fp` (Fingerabdruck), `_royals_alias_of` / `_royals_merge_log` (Kopie), `_royals_aliases` (Original) |
 | Sicherung | `uploads/royals-webp-backup/` (Umstellung), `uploads/royals-webp-backup/duplikate/` (zusammengeführte Kopien), `uploads/royals-webp-backup/videos/` (Video-Originale) |
@@ -56,6 +58,12 @@ wp royals-webp dupes list [--type=exact|similar]
 wp royals-webp dupes merge <behalten> <kopie>...
 wp royals-webp dupes undo <kopie>... | --all
 ```
+
+## 1.2.1 (04.12.2026) – allgemeines Plugin
+- Neuer Name „WP WebP-Konverter“, Ordner `wp-webp-konverter`, Repo `Infactionfreddy/wp-webp-konverter` (öffentlich). Einstellungen, Sicherungen und Metadaten bleiben.
+- Übernimmt beim Aktivieren eine alte Kopie `royals-webp-converter` (still deaktivieren, Ordner löschen).
+- Im WooCommerce-Shop geprüft: Produktbild-Upload wird WebP (lange Kante ≤ 2560), `woocommerce_thumbnail`, `woocommerce_single` und `woocommerce_gallery_thumbnail` werden erzeugt, 2048×2048 nicht.
+- GitHub: PHPStan, Semgrep (Fehlalarme einzeln begründet markiert), WPCS, Release über Tag `wp-webp-konverter-<version>`.
 
 ## 1.2.0 (09.10.2026)
 
