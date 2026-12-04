@@ -24,6 +24,14 @@ final class Royals_WebP_Converter {
 	/** @var Royals_WebP_Uploads */
 	public $uploads;
 
+	/** Link „Einstellungen“ in der Plugin-Liste (Medien → WebP-Konverter). */
+	public function aktionslinks( $links ) {
+		if ( current_user_can( self::cap() ) ) {
+			array_unshift( $links, '<a href="' . esc_url( admin_url( 'upload.php?page=royals-webp' ) ) . '">Einstellungen</a>' );
+		}
+		return $links;
+	}
+
 	public static function instance() {
 		if ( ! self::$instance ) {
 			self::$instance = new self();
@@ -34,6 +42,7 @@ final class Royals_WebP_Converter {
 	private function __construct() {
 		$this->uploads = new Royals_WebP_Uploads( $this );
 		add_action( 'admin_menu', array( $this, 'menu' ) );
+		add_filter( 'plugin_action_links_' . plugin_basename( dirname( __DIR__ ) . '/wp-webp-konverter.php' ), array( $this, 'aktionslinks' ) );
 		add_action( 'admin_init', array( $this, 'handle_settings' ) );
 		add_action( 'admin_init', array( $this, 'maybe_upgrade' ) );
 		add_action( 'wp_ajax_royals_webp_batch', array( $this, 'ajax_batch' ) );
@@ -42,7 +51,8 @@ final class Royals_WebP_Converter {
 		add_action( 'wp_ajax_royals_webp_sizes', array( $this, 'ajax_sizes' ) );
 		add_filter( 'image_editor_output_format', array( $this, 'output_format_filter' ) );
 		if ( defined( 'WP_CLI' ) && WP_CLI ) {
-			WP_CLI::add_command( 'royals-webp', array( $this, 'cli' ) );
+			WP_CLI::add_command( 'webp', array( $this, 'cli' ) );
+			WP_CLI::add_command( 'royals-webp', array( $this, 'cli' ) ); // alter Name, läuft weiter
 		}
 	}
 
@@ -850,7 +860,7 @@ final class Royals_WebP_Converter {
 	/* ------------------------------------------------------------------ WP-CLI */
 
 	/**
-	 * wp royals-webp analyze | convert [--limit=<n>] | restore [--limit=<n>] | sizes [--limit=<n>] [--dry-run] | videos [--restore=<id>]
+	 * wp webp analyze | convert [--limit=<n>] | restore [--limit=<n>] | sizes [--limit=<n>] [--dry-run] | videos [--restore=<id>]
 	 */
 	public function cli( $args, $assoc ) {
 		$cmd   = $args[0] ?? 'analyze';

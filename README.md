@@ -47,16 +47,16 @@ Eigenes Plugin für jede WordPress-Seite (getestet mit Vereinsseite und WooComme
 WP-CLI:
 
 ```bash
-wp royals-webp analyze
-wp royals-webp convert [--limit=<n>]
-wp royals-webp restore [--limit=<n>]
-wp royals-webp sizes [--limit=<n>] [--dry-run]
-wp royals-webp videos [--restore=<id>]
-wp royals-webp repair-yoast
-wp royals-webp dupes scan [--refresh]
-wp royals-webp dupes list [--type=exact|similar]
-wp royals-webp dupes merge <behalten> <kopie>...
-wp royals-webp dupes undo <kopie>... | --all
+wp webp analyze
+wp webp convert [--limit=<n>]
+wp webp restore [--limit=<n>]
+wp webp sizes [--limit=<n>] [--dry-run]
+wp webp videos [--restore=<id>]
+wp webp repair-yoast
+wp webp dupes scan [--refresh]
+wp webp dupes list [--type=exact|similar]
+wp webp dupes merge <behalten> <kopie>...
+wp webp dupes undo <kopie>... | --all
 ```
 
 ## 1.2.1 (04.12.2026) – allgemeines Plugin

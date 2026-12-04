@@ -1,4 +1,4 @@
-/* Royals WebP-Konverter – Videos im Browser verkleinern (Mediabunny/WebCodecs → MP4 mit H.264 + AAC).
+/* WP WebP-Konverter – Videos im Browser verkleinern (Mediabunny/WebCodecs → MP4 mit H.264 + AAC).
  *
  * Ablauf je Video: lesen (Maße, Länge, Ton, Standbild) → Auswahl im Fenster unten rechts (Auflösung, Qualität, Ton mit
  * geschätzter Größe; nach cfg.countdown Sekunden startet es von selbst, wer etwas ändert, startet per Knopf) →

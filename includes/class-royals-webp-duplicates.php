@@ -1092,7 +1092,7 @@ final class Royals_WebP_Duplicates {
 		}
 		if ( $html ) {
 			$fields['royals_dupes'] = array(
-				'label'         => 'Duplikate',
+				'label'         => 'Bild-Duplikate',
 				'input'         => 'html',
 				'html'          => '<p style="margin:0">' . $html . '</p>',
 				'show_in_edit'  => true,
@@ -1169,7 +1169,7 @@ final class Royals_WebP_Duplicates {
 	/* ------------------------------------------------------------------ Seite */
 
 	public function menu() {
-		add_media_page( 'Duplikate', 'Duplikate', Royals_WebP_Converter::cap(), self::PAGE, array( $this, 'page' ) );
+		add_media_page( 'Bild-Duplikate', 'Bild-Duplikate', Royals_WebP_Converter::cap(), self::PAGE, array( $this, 'page' ) );
 	}
 
 	private function card( $id, $keep, $gi ) {
@@ -1218,7 +1218,7 @@ final class Royals_WebP_Duplicates {
 		$left    = count( $this->ids_without_fp( 100000 ) );
 		?>
 		<div class="wrap royals-dupes">
-			<h1>Duplikate</h1>
+			<h1>Bild-Duplikate</h1>
 			<p style="max-width:820px">Findet Bilder, die mehrfach hochgeladen wurden – <strong>identisch</strong> (gleiche Datei) oder <strong>ähnlich</strong> (gleiches Motiv und Seitenverhältnis, andere Pixelgröße). Beim Zusammenführen zeigen alle Verwendungen der Kopien auf den behaltenen Eintrag, die Kopien verschwinden aus der Mediathek, ihre Dateien kommen in die Sicherung. Jede Zusammenführung lässt sich unten zurücknehmen.</p>
 
 			<p>
@@ -1406,7 +1406,7 @@ final class Royals_WebP_Duplicates {
 	/* ------------------------------------------------------------------ WP-CLI */
 
 	/**
-	 * wp royals-webp dupes scan | list [--type=exact|similar] | merge <behalten> <kopie>... | undo <kopie>|--all
+	 * wp webp dupes scan | list [--type=exact|similar] | merge <behalten> <kopie>... | undo <kopie>|--all
 	 */
 	public function cli( $args, $assoc ) {
 		$cmd = $args[0] ?? 'list';
