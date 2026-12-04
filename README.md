@@ -60,6 +60,7 @@ wp webp dupes undo <kopie>... | --all
 ```
 
 ## 1.2.1 (04.12.2026) – allgemeines Plugin
+- WP-CLI heißt jetzt `wp webp` (der alte Name läuft weiter), Menü „Medien → Bild-Duplikate“ (vorher „Duplikate“), Link „Einstellungen“ in der Plugin-Liste.
 - Neuer Name „WP WebP-Konverter“, Ordner `wp-webp-konverter`, Repo `Infactionfreddy/wp-webp-konverter` (öffentlich). Einstellungen, Sicherungen und Metadaten bleiben.
 - Übernimmt beim Aktivieren eine alte Kopie `royals-webp-converter` (still deaktivieren, Ordner löschen).
 - Im WooCommerce-Shop geprüft: Produktbild-Upload wird WebP (lange Kante ≤ 2560), `woocommerce_thumbnail`, `woocommerce_single` und `woocommerce_gallery_thumbnail` werden erzeugt, 2048×2048 nicht.
