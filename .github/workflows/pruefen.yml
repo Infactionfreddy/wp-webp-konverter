@@ -102,3 +102,6 @@ jobs:
       - name: Tests (Repos ohne phpunit.xml.dist haben keine – Schritt entfällt)
         if: hashFiles('phpunit.xml.dist') != ''
         run: phpunit --colors=never
+      - name: OPcache – altes und neues Plugin gleichzeitig (nur wo vorhanden)
+        if: hashFiles('tests/opcache-wachter.sh') != ''
+        run: sh tests/opcache-wachter.sh
