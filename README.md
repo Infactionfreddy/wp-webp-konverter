@@ -2,7 +2,7 @@
 
 (bis 1.2.0 „Royals WebP-Konverter“)
 
-Eigenes Plugin für jede WordPress-Seite (getestet mit Vereinsseite und WooCommerce-Shop). Keine externen Aufrufe; einzige Fremdbibliothek ist Mediabunny (MPL-2.0, lokal unter `assets/vendor/mediabunny/`) für Videos im Browser. Bedien-Doku für das Team: `PRO Wordpress/Doku/Handbuch/Medien-WebP-Duplikate-Suche.md`.
+Eigenes Plugin für jede WordPress-Seite (getestet mit Vereinsseite und WooCommerce-Shop). Keine externen Aufrufe; einzige Fremdbibliothek ist Mediabunny (MPL-2.0, lokal unter `assets/vendor/mediabunny/`) für Videos im Browser.
 
 ## Was es tut
 
@@ -80,8 +80,7 @@ wp royals-webp dupes undo <kopie>... | --all
 - `unserialize` nur noch mit `allowed_classes => ['stdClass']`; fremde Objekte bleiben unverändert.
 - Behoben: GD speicherte 8-Bit-Bilder (Palette) als leere WebP-Datei, ohne einen Fehler zu melden. Jede erzeugte Datei wird jetzt geprüft.
 
-## Repo und Verweise (15.10.2026)
+## Repo und Verweise (04.12.2026)
 
-Eigenes privates Repo: https://github.com/Infactionfreddy/royals-webp-converter. Tag je Version: `royals-webp-converter-<version>`, der Workflow
-`.github/workflows/pruefen.yml` prüft die PHP-Syntax bei jedem Push. Ein Tag baut über `.github/workflows/release.yml` ein Release mit `<slug>.zip` (Update-Kanal, mu-Plugin `royals-updater` im Repo `royals-light`); Tags setzt nur Freddy. Das Theme Royals Light ruft `royals_webp_video_sources()` und `royals_webp_video_extras()` für Hero-Videos auf (abgesichert mit `function_exists`). Dieses Plugin nutzt die Klasse `RMF_Folders` aus Royals Medien-Ordner (`royals-media-folders`) für die Ordnerablage. Rechte kommen über den Filter `royals_webp_capability` aus Royals Gruppen & Rechte.
-Theme und gebundene Plugins: https://github.com/Infactionfreddy/royals-light.
+https://github.com/Infactionfreddy/wp-webp-konverter (öffentlich). Tag je Version: `wp-webp-konverter-<version>`. `.github/workflows/pruefen.yml` prüft jeden Push und Pull-Request (PHP-Syntax 7.4/8.4, WordPress-Sicherheitsregeln, PHPStan, Semgrep, Tests). Ein Tag auf `main` baut über `.github/workflows/release.yml` ein Release mit `wp-webp-konverter.zip`; Seiten mit dem Plugin „WP Update-Kanal“ bekommen es als Update angezeigt. Sicherheitslücken bitte nur über „Report a vulnerability“ melden (siehe SECURITY.md).
+Themes können `royals_webp_video_sources()` und `royals_webp_video_extras()` für Hero-Videos aufrufen (mit `function_exists` absichern). Für die Ordnerablage nutzt dieses Plugin die Klasse `RMF_Folders` aus WP Medien-Ordner, falls aktiv. Rechte über den Filter `royals_webp_capability`.

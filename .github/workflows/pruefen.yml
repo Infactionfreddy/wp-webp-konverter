@@ -82,7 +82,7 @@ jobs:
         run: semgrep scan --config p/php --config p/phpcs-security-audit --exclude tests --exclude vendor --error --sarif --output semgrep.sarif --metrics off
       - name: Ergebnis unter Security → Code scanning
         if: always()
-        continue-on-error: true   # private Repos ohne Code scanning: Funde stehen trotzdem im Protokoll
+        continue-on-error: true   # ohne Code scanning (z. B. vor dem Öffentlichstellen): Funde stehen trotzdem im Protokoll
         uses: github/codeql-action/upload-sarif@v3
         with:
           sarif_file: semgrep.sarif
