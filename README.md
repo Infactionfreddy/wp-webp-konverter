@@ -67,7 +67,7 @@ wp royals-webp dupes undo <kopie>... | --all
 
 ## 1.2.0 (09.10.2026)
 
-- Videos: Verkleinern im Browser beim Upload und im Bestand mit Auswahl je Video (Countdown), Upload in Stücken bis 1 GB, Standbild, Abschnitt „Videos“, Feld „Video“, Wiederherstellen, WP-CLI `videos`. Tests: `_testserver/tests/royals-webp/run.sh` (88 + 27 + 19 Prüfungen) und Browser-Tests in Chrome (Doku: `Doku/Handbuch/Medien-WebP-Duplikate-Suche.md`, Abschnitt 2).
+- Videos: Verkleinern im Browser beim Upload und im Bestand mit Auswahl je Video (Countdown), Upload in Stücken bis 1 GB, Standbild, Abschnitt „Videos“, Feld „Video“, Wiederherstellen, WP-CLI `videos`. Tests in einer WordPress-Testinstallation (88 + 27 + 19 Prüfungen) und Browser-Tests in Chrome (Doku: `Doku/Handbuch/Medien-WebP-Duplikate-Suche.md`, Abschnitt 2).
 - Grenzen: Block-Editor (REST) und WP-CLI laden Videos unverändert hoch. Firefox kann keinen AAC-Ton erzeugen (Videos mit AAC-Ton gehen, der Ton wird kopiert); HEVC nur, wo der Browser es dekodiert.
 - Livegang: ganzen Plugin-Ordner hochladen (inkl. `assets/`); keine Datenänderung nötig. Server liefert `.js` als JavaScript aus (die Bibliothek heißt deshalb `mediabunny.min.js`, nicht `.mjs`).
 
