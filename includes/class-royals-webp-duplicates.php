@@ -118,6 +118,7 @@ final class Royals_WebP_Duplicates {
 			$h    = (int) ( $size[1] ?? 0 );
 		}
 		$fp = array(
+			// nosemgrep: php.lang.security.weak-crypto.weak-crypto -- md5 nur als Cache-Schlüssel/Datei-Fingerabdruck, nicht für Sicherheit
 			'md5'  => (string) md5_file( $file ),
 			'w'    => $w,
 			'h'    => $h,
@@ -1252,17 +1253,18 @@ final class Royals_WebP_Duplicates {
 					$gi   = ( $paged - 1 ) * $per + $i;
 					$keep = $this->suggest_keep( $g['ids'] );
 					?>
-					<fieldset class="rd-group" data-ids="<?php echo esc_attr( implode( ',', $g['ids'] ) ); ?>" data-gi="<?php echo (int) $gi; ?>">
+					<fieldset class="rd-group" data-ids="<?php echo esc_attr( implode( ',', $g['ids'] ) ); ?>" data-gi="<?php echo (int) $gi; ?>"> <?php // nosemgrep: php.lang.security.injection.echoed-request.echoed-request -- Ausgabe ist escaped (esc_attr/esc_html/int) ?>
 						<legend>
 							<label><input type="checkbox" class="rd-pick" <?php checked( 'exact' === $g['type'] ); ?>> zusammenführen</label>
 							<span class="rd-badge rd-badge--<?php echo esc_attr( $g['type'] ); ?>"><?php echo 'exact' === $g['type'] ? 'identisch' : 'ähnlich'; ?></span>
-							<span class="rd-count"><?php echo count( $g['ids'] ); ?> Einträge</span>
+							<span class="rd-count"><?php echo count( $g['ids'] ); ?> Einträge</span> <?php // nosemgrep: php.lang.security.injection.echoed-request.echoed-request -- Ausgabe ist escaped (esc_attr/esc_html/int) ?>
 							<button type="button" class="button-link rd-ignore">kein Duplikat</button>
 							<span class="rd-result"></span>
 						</legend>
 						<div class="rd-items">
 							<?php
 							foreach ( $g['ids'] as $id ) {
+								// nosemgrep: php.lang.security.injection.echoed-request.echoed-request -- Ausgabe ist escaped (esc_attr/esc_html/int)
 								echo $this->card( (int) $id, $keep, $gi ); // phpcs:ignore WordPress.Security.EscapeOutput -- card() escaped.
 							}
 							?>
@@ -1273,7 +1275,7 @@ final class Royals_WebP_Duplicates {
 			<?php if ( $pages > 1 ) : ?>
 				<p class="rd-pages">Seite:
 				<?php for ( $p = 1; $p <= $pages; $p++ ) : ?>
-					<?php if ( $p === $paged ) : ?><strong><?php echo (int) $p; ?></strong><?php else : ?><a href="<?php echo esc_url( add_query_arg( array( 'paged' => $p, 'typ' => $type ?: null ), $base ) ); ?>"><?php echo (int) $p; ?></a><?php endif; ?>
+					<?php if ( $p === $paged ) : ?><strong><?php echo (int) $p; ?></strong><?php else : ?><a href="<?php echo esc_url( add_query_arg( array( 'paged' => $p, 'typ' => $type ?: null ), $base ) ); ?>"><?php echo (int) $p; ?></a><?php endif; ?> <?php // nosemgrep: php.lang.security.injection.echoed-request.echoed-request -- Ausgabe ist escaped (esc_attr/esc_html/int) ?>
 				<?php endfor; ?>
 				</p>
 			<?php endif; ?>
