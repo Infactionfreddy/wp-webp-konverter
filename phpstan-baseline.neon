@@ -64,46 +64,46 @@ parameters:
 			message: '#^Call to function is_array\(\) with array will always evaluate to true\.$#'
 			identifier: function.alreadyNarrowedType
 			count: 1
-			path: royals-webp-converter.php
+			path: wp-webp-konverter.php
 
 		-
 			message: '#^Call to static method add_command\(\) on an unknown class WP_CLI\.$#'
 			identifier: class.notFound
 			count: 1
-			path: royals-webp-converter.php
+			path: wp-webp-konverter.php
 
 		-
 			message: '#^Call to static method error\(\) on an unknown class WP_CLI\.$#'
 			identifier: class.notFound
 			count: 2
-			path: royals-webp-converter.php
+			path: wp-webp-konverter.php
 
 		-
 			message: '#^Call to static method log\(\) on an unknown class WP_CLI\.$#'
 			identifier: class.notFound
 			count: 9
-			path: royals-webp-converter.php
+			path: wp-webp-konverter.php
 
 		-
 			message: '#^Call to static method success\(\) on an unknown class WP_CLI\.$#'
 			identifier: class.notFound
 			count: 6
-			path: royals-webp-converter.php
+			path: wp-webp-konverter.php
 
 		-
 			message: '#^Negated boolean expression is always false\.$#'
 			identifier: booleanNot.alwaysFalse
 			count: 1
-			path: royals-webp-converter.php
+			path: wp-webp-konverter.php
 
 		-
 			message: '#^Offset ''type'' on array\{ext\: string\|false, type\: string\|false\} on left side of \?\? always exists and is not nullable\.$#'
 			identifier: nullCoalesce.offset
 			count: 1
-			path: royals-webp-converter.php
+			path: wp-webp-konverter.php
 
 		-
 			message: '#^Parameter \#1 \$text of function esc_html expects string, float given\.$#'
 			identifier: argument.type
 			count: 1
-			path: royals-webp-converter.php
+			path: wp-webp-konverter.php
