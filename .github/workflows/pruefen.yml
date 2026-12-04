@@ -1,33 +1,107 @@
 name: Prüfen
 
-on: [push, pull_request]
+# Gleiche Datei in allen WP-Plugin-Repos (wp-update-kanal, wp-cve-check, wp-medien-ordner, wp-webp-konverter).
+# Rot = neuer Fehler. Altbestand steht in .github/phpcs-grenze.txt bzw. phpstan-baseline.neon und wird nur gesenkt.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '0 5 * * 1'   # wöchentlich: neue Semgrep-Regeln finden auch alten Code
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   php-lint:
     name: PHP-Syntax
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        php: ['7.4', '8.4']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+      - name: php -l für jede Datei
+        run: |
+          set -e
+          find . -name '*.php' -not -path './vendor/*' -print0 | xargs -0 -n1 php -l > /dev/null
+          echo "Syntax in Ordnung"
+
+  wpcs:
+    name: Sicherheitsregeln (WPCS)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.2'
-      - name: php -l für jede Datei
-        run: |
-          set -e
-          find . -name '*.php' -print0 | xargs -0 -n1 php -l > /dev/null
-          echo "Syntax in Ordnung"
-      - name: Sicherheitsregeln (WordPress Coding Standards)
-        # Escaping, Nonces, Eingaben säubern, SQL vorbereiten, sichere Weiterleitung. Funde stehen im Protokoll; rot nur, wenn es
-        # mehr sind als in .github/phpcs-grenze.txt (Stand bei Einführung 22.10.2026). Nach dem Beheben die Grenze senken.
+          tools: cs2pr
+      - name: Escaping, Nonces, Eingaben, SQL, Weiterleitungen
         run: |
           composer global config --no-interaction allow-plugins.dealerdirect/phpcodesniffer-composer-installer true
           composer global require --quiet --no-interaction wp-coding-standards/wpcs:3.4.1
           phpcs="$(composer global config home 2>/dev/null)/vendor/bin/phpcs"
           regeln=WordPress.Security.EscapeOutput,WordPress.Security.NonceVerification,WordPress.Security.ValidatedSanitizedInput,WordPress.Security.SafeRedirect,WordPress.DB.PreparedSQL,WordPress.DB.PreparedSQLPlaceholders
-          set -- --standard=WordPress --sniffs="$regeln" --extensions=php --ignore='*/vendor/*' -q .
-          "$phpcs" "$@" --report=full || true
+          set -- --standard=WordPress --sniffs="$regeln" --extensions=php --ignore='*/vendor/*,*/tests/*' -q .
+          "$phpcs" "$@" --report=checkstyle | cs2pr --graceful-warnings || true
           n=$("$phpcs" "$@" --report=json | jq '.totals.errors + .totals.warnings')
           grenze=$(cat .github/phpcs-grenze.txt)
           echo "Funde: $n, Grenze: $grenze"
-          if [ "$n" -gt "$grenze" ]; then echo "::error::$n Funde der Sicherheitsregeln, erlaubt sind $grenze. Neue Funde im Protokoll oben beheben."; exit 1; fi
-          if [ "$n" -lt "$grenze" ]; then echo "::notice::Nur noch $n Funde, .github/phpcs-grenze.txt auf $n senken."; fi
+          if [ "$n" -gt "$grenze" ]; then echo "::error::$n Funde der Sicherheitsregeln, erlaubt sind $grenze. Neue Funde oben beheben."; exit 1; fi
+          if [ "$n" -lt "$grenze" ]; then echo "::notice::Nur noch $n Funde – .github/phpcs-grenze.txt auf $n senken."; fi
+
+  phpstan:
+    name: PHPStan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+      - name: Statische Analyse (Stufe aus phpstan.neon.dist, WordPress-Stubs)
+        run: |
+          composer global config --no-interaction allow-plugins.phpstan/extension-installer true
+          composer global require --quiet --no-interaction phpstan/phpstan:^2.1 szepeviktor/phpstan-wordpress:^2.0 phpstan/extension-installer
+          "$(composer global config home 2>/dev/null)/vendor/bin/phpstan" analyse --no-progress --error-format=github --memory-limit=1G
+
+  semgrep:
+    name: Semgrep
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    container:
+      image: semgrep/semgrep
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fehlersuche (PHP- und WordPress-Sicherheitsregeln)
+        run: semgrep scan --config p/php --config p/phpcs-security-audit --exclude tests --exclude vendor --error --sarif --output semgrep.sarif --metrics off
+      - name: Ergebnis unter Security → Code scanning
+        if: always()
+        continue-on-error: true   # ohne Code scanning (z. B. vor dem Öffentlichstellen): Funde stehen trotzdem im Protokoll
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: semgrep.sarif
+
+  phpunit:
+    name: PHPUnit
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        php: ['7.4', '8.4']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          tools: phpunit:9.6
+      - name: Tests (Repos ohne phpunit.xml.dist haben keine – Schritt entfällt)
+        if: hashFiles('phpunit.xml.dist') != ''
+        run: phpunit --colors=never
+      - name: OPcache – altes und neues Plugin gleichzeitig (nur wo vorhanden)
+        if: hashFiles('tests/opcache-wachter.sh') != ''
+        run: sh tests/opcache-wachter.sh

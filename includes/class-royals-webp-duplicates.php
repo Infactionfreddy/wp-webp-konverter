@@ -118,6 +118,7 @@ final class Royals_WebP_Duplicates {
 			$h    = (int) ( $size[1] ?? 0 );
 		}
 		$fp = array(
+			// nosemgrep: php.lang.security.weak-crypto.weak-crypto -- md5 nur als Cache-Schlüssel/Datei-Fingerabdruck, nicht für Sicherheit
 			'md5'  => (string) md5_file( $file ),
 			'w'    => $w,
 			'h'    => $h,
@@ -1091,7 +1092,7 @@ final class Royals_WebP_Duplicates {
 		}
 		if ( $html ) {
 			$fields['royals_dupes'] = array(
-				'label'         => 'Duplikate',
+				'label'         => 'Bild-Duplikate',
 				'input'         => 'html',
 				'html'          => '<p style="margin:0">' . $html . '</p>',
 				'show_in_edit'  => true,
@@ -1168,7 +1169,7 @@ final class Royals_WebP_Duplicates {
 	/* ------------------------------------------------------------------ Seite */
 
 	public function menu() {
-		add_media_page( 'Duplikate', 'Duplikate', Royals_WebP_Converter::cap(), self::PAGE, array( $this, 'page' ) );
+		add_media_page( 'Bild-Duplikate', 'Bild-Duplikate', Royals_WebP_Converter::cap(), self::PAGE, array( $this, 'page' ) );
 	}
 
 	private function card( $id, $keep, $gi ) {
@@ -1217,7 +1218,7 @@ final class Royals_WebP_Duplicates {
 		$left    = count( $this->ids_without_fp( 100000 ) );
 		?>
 		<div class="wrap royals-dupes">
-			<h1>Duplikate</h1>
+			<h1>Bild-Duplikate</h1>
 			<p style="max-width:820px">Findet Bilder, die mehrfach hochgeladen wurden – <strong>identisch</strong> (gleiche Datei) oder <strong>ähnlich</strong> (gleiches Motiv und Seitenverhältnis, andere Pixelgröße). Beim Zusammenführen zeigen alle Verwendungen der Kopien auf den behaltenen Eintrag, die Kopien verschwinden aus der Mediathek, ihre Dateien kommen in die Sicherung. Jede Zusammenführung lässt sich unten zurücknehmen.</p>
 
 			<p>
@@ -1252,17 +1253,18 @@ final class Royals_WebP_Duplicates {
 					$gi   = ( $paged - 1 ) * $per + $i;
 					$keep = $this->suggest_keep( $g['ids'] );
 					?>
-					<fieldset class="rd-group" data-ids="<?php echo esc_attr( implode( ',', $g['ids'] ) ); ?>" data-gi="<?php echo (int) $gi; ?>">
+					<fieldset class="rd-group" data-ids="<?php echo esc_attr( implode( ',', $g['ids'] ) ); ?>" data-gi="<?php echo (int) $gi; ?>"> <?php // nosemgrep: php.lang.security.injection.echoed-request.echoed-request -- Ausgabe ist escaped (esc_attr/esc_html/int) ?>
 						<legend>
 							<label><input type="checkbox" class="rd-pick" <?php checked( 'exact' === $g['type'] ); ?>> zusammenführen</label>
 							<span class="rd-badge rd-badge--<?php echo esc_attr( $g['type'] ); ?>"><?php echo 'exact' === $g['type'] ? 'identisch' : 'ähnlich'; ?></span>
-							<span class="rd-count"><?php echo count( $g['ids'] ); ?> Einträge</span>
+							<span class="rd-count"><?php echo count( $g['ids'] ); ?> Einträge</span> <?php // nosemgrep: php.lang.security.injection.echoed-request.echoed-request -- Ausgabe ist escaped (esc_attr/esc_html/int) ?>
 							<button type="button" class="button-link rd-ignore">kein Duplikat</button>
 							<span class="rd-result"></span>
 						</legend>
 						<div class="rd-items">
 							<?php
 							foreach ( $g['ids'] as $id ) {
+								// nosemgrep: php.lang.security.injection.echoed-request.echoed-request -- Ausgabe ist escaped (esc_attr/esc_html/int)
 								echo $this->card( (int) $id, $keep, $gi ); // phpcs:ignore WordPress.Security.EscapeOutput -- card() escaped.
 							}
 							?>
@@ -1273,7 +1275,7 @@ final class Royals_WebP_Duplicates {
 			<?php if ( $pages > 1 ) : ?>
 				<p class="rd-pages">Seite:
 				<?php for ( $p = 1; $p <= $pages; $p++ ) : ?>
-					<?php if ( $p === $paged ) : ?><strong><?php echo (int) $p; ?></strong><?php else : ?><a href="<?php echo esc_url( add_query_arg( array( 'paged' => $p, 'typ' => $type ?: null ), $base ) ); ?>"><?php echo (int) $p; ?></a><?php endif; ?>
+					<?php if ( $p === $paged ) : ?><strong><?php echo (int) $p; ?></strong><?php else : ?><a href="<?php echo esc_url( add_query_arg( array( 'paged' => $p, 'typ' => $type ?: null ), $base ) ); ?>"><?php echo (int) $p; ?></a><?php endif; ?> <?php // nosemgrep: php.lang.security.injection.echoed-request.echoed-request -- Ausgabe ist escaped (esc_attr/esc_html/int) ?>
 				<?php endfor; ?>
 				</p>
 			<?php endif; ?>
@@ -1404,7 +1406,7 @@ final class Royals_WebP_Duplicates {
 	/* ------------------------------------------------------------------ WP-CLI */
 
 	/**
-	 * wp royals-webp dupes scan | list [--type=exact|similar] | merge <behalten> <kopie>... | undo <kopie>|--all
+	 * wp webp dupes scan | list [--type=exact|similar] | merge <behalten> <kopie>... | undo <kopie>|--all
 	 */
 	public function cli( $args, $assoc ) {
 		$cmd = $args[0] ?? 'list';

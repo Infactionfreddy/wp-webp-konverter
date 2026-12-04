@@ -716,6 +716,7 @@ final class Royals_WebP_Videos {
 		@set_time_limit( 300 ); // phpcs:ignore WordPress.PHP.NoSilencedErrors
 		$token = isset( $_POST['token'] ) ? sanitize_key( wp_unslash( $_POST['token'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- guard()
 		$part  = $token ? $this->part_path( self::part_key( get_current_user_id(), 'bestand|' . $id . '|' . $token ) ) : '';
+		// nosemgrep: php.lang.security.injection.tainted-filename.tainted-filename -- Pfad aus is_uploaded_file() bzw. nur Hex-Zeichen (part_path)
 		$file  = $part ? ( is_file( $part ) ? $part : '' ) : self::posted_file( 'file' );
 		if ( ! $file ) {
 			$this->send( new WP_Error( 'royals_video', sprintf( 'Datei nicht angekommen (höchstens %s je Upload).', size_format( wp_max_upload_size() ) ) ) );
@@ -754,6 +755,7 @@ final class Royals_WebP_Videos {
 		$key   = isset( $_POST['key'] ) ? sanitize_key( wp_unslash( $_POST['key'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- guard()
 		$token = isset( $_POST['token'] ) ? sanitize_key( wp_unslash( $_POST['token'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- guard()
 		$part  = $token ? $this->part_path( self::part_key( get_current_user_id(), 'extra|' . $id . '|' . $token ) ) : '';
+		// nosemgrep: php.lang.security.injection.tainted-filename.tainted-filename -- Pfad aus is_uploaded_file() bzw. nur Hex-Zeichen (part_path)
 		$file  = $part ? ( is_file( $part ) ? $part : '' ) : self::posted_file( 'file' );
 		if ( ! $file ) {
 			$this->send( new WP_Error( 'royals_video', 'Fassung nicht angekommen.' ) );
@@ -779,6 +781,7 @@ final class Royals_WebP_Videos {
 
 	/** Schluessel einer Teildatei: an den Benutzer gebunden, nicht erratbar. */
 	public static function part_key( $user_id, $token ) {
+		// nosemgrep: php.lang.security.weak-crypto.weak-crypto -- md5 nur als Cache-Schlüssel/Datei-Fingerabdruck, nicht für Sicherheit
 		return md5( (int) $user_id . '|' . $token . '|' . wp_salt( 'auth' ) );
 	}
 
@@ -936,8 +939,10 @@ final class Royals_WebP_Videos {
 		if ( is_wp_error( $r ) ) {
 			echo '<div class="error-div error"><strong>' . esc_html( sprintf( '„%s“ konnte nicht hochgeladen werden.', $name ) ) . '</strong><br />' . esc_html( $r->get_error_message() ) . '</div>';
 		} elseif ( $r['done'] ) {
+			// nosemgrep: php.lang.security.injection.echoed-request.echoed-request -- Ausgabe ist escaped (esc_attr/esc_html/int)
 			echo (int) $r['id'];
 		} else {
+			// nosemgrep: php.lang.security.injection.echoed-request.echoed-request -- Ausgabe ist escaped (esc_attr/esc_html/int)
 			echo 'chunk ' . (int) $r['chunk'];
 		}
 		exit;

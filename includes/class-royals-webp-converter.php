@@ -1,12 +1,7 @@
 <?php
 /**
- * Plugin Name: Royals WebP-Konverter
- * Description: Jeder Bild-Upload wird WebP (Qualität 90, lange Kante max. 2560 px) mit festen Standardgrößen, die im Editor auswählbar sind. Videos verkleinert der Browser vor dem Upload zu MP4 (H.264 + AAC) mit Standbild. Bestand: per Knopfdruck nach WebP umstellen bzw. Videos verkleinern (URLs werden mit umgeschrieben, Originale gesichert und wiederherstellbar), fehlende Größen nachziehen, doppelte Bilder finden und zu einem Eintrag zusammenführen. Menü: Medien › WebP-Konverter und Medien › Duplikate. WP-CLI: wp royals-webp analyze|convert|restore|sizes|videos|dupes.
- * Version: 1.2.0
- * Author: Potsdam Royals
- * Requires PHP: 7.4
- * Requires at least: 6.0
- * Text Domain: royals-webp
+ * Hauptklasse von WP WebP-Konverter. Liegt in includes/ und wird erst hinter dem Wächter in wp-webp-konverter.php geladen:
+ * eine Klasse auf oberster Ebene der Hauptdatei bände OPcache schon beim Laden (Review 04.12., C1).
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -19,7 +14,7 @@ final class Royals_WebP_Converter {
 	const OPT_LOG      = 'royals_webp_log';
 	const META_DONE    = '_royals_webp_converted';
 	const META_ALIAS   = '_royals_alias_of';
-	const VERSION      = '1.2.0';
+	const VERSION      = '1.2.1';
 	const BACKUP_DIR   = 'royals-webp-backup';
 	const NONCE        = 'royals_webp_nonce';
 
@@ -28,6 +23,14 @@ final class Royals_WebP_Converter {
 
 	/** @var Royals_WebP_Uploads */
 	public $uploads;
+
+	/** Link „Einstellungen“ in der Plugin-Liste (Medien → WebP-Konverter). */
+	public function aktionslinks( $links ) {
+		if ( current_user_can( self::cap() ) ) {
+			array_unshift( $links, '<a href="' . esc_url( admin_url( 'upload.php?page=royals-webp' ) ) . '">Einstellungen</a>' );
+		}
+		return $links;
+	}
 
 	public static function instance() {
 		if ( ! self::$instance ) {
@@ -39,6 +42,7 @@ final class Royals_WebP_Converter {
 	private function __construct() {
 		$this->uploads = new Royals_WebP_Uploads( $this );
 		add_action( 'admin_menu', array( $this, 'menu' ) );
+		add_filter( 'plugin_action_links_' . plugin_basename( dirname( __DIR__ ) . '/wp-webp-konverter.php' ), array( $this, 'aktionslinks' ) );
 		add_action( 'admin_init', array( $this, 'handle_settings' ) );
 		add_action( 'admin_init', array( $this, 'maybe_upgrade' ) );
 		add_action( 'wp_ajax_royals_webp_batch', array( $this, 'ajax_batch' ) );
@@ -47,7 +51,8 @@ final class Royals_WebP_Converter {
 		add_action( 'wp_ajax_royals_webp_sizes', array( $this, 'ajax_sizes' ) );
 		add_filter( 'image_editor_output_format', array( $this, 'output_format_filter' ) );
 		if ( defined( 'WP_CLI' ) && WP_CLI ) {
-			WP_CLI::add_command( 'royals-webp', array( $this, 'cli' ) );
+			WP_CLI::add_command( 'webp', array( $this, 'cli' ) );
+			WP_CLI::add_command( 'royals-webp', array( $this, 'cli' ) ); // alter Name, läuft weiter
 		}
 	}
 
@@ -855,7 +860,7 @@ final class Royals_WebP_Converter {
 	/* ------------------------------------------------------------------ WP-CLI */
 
 	/**
-	 * wp royals-webp analyze | convert [--limit=<n>] | restore [--limit=<n>] | sizes [--limit=<n>] [--dry-run] | videos [--restore=<id>]
+	 * wp webp analyze | convert [--limit=<n>] | restore [--limit=<n>] | sizes [--limit=<n>] [--dry-run] | videos [--restore=<id>]
 	 */
 	public function cli( $args, $assoc ) {
 		$cmd   = $args[0] ?? 'analyze';
@@ -948,11 +953,3 @@ final class Royals_WebP_Converter {
 		WP_CLI::error( 'Unbekannter Befehl. analyze | convert [--limit=n] | restore [--limit=n] | sizes [--limit=n] [--dry-run] | videos [--restore=<id>] | dupes scan|list|merge|undo' );
 	}
 }
-
-require_once __DIR__ . '/includes/class-royals-webp-uploads.php';
-require_once __DIR__ . '/includes/class-royals-webp-duplicates.php';
-require_once __DIR__ . '/includes/class-royals-webp-videos.php';
-
-Royals_WebP_Converter::instance();
-Royals_WebP_Duplicates::instance();
-Royals_WebP_Videos::instance();

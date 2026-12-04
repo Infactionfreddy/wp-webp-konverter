@@ -1,6 +1,8 @@
-# Royals WebP-Konverter
+# WP WebP-Konverter
 
-Eigenes Plugin für potsdamroyals.de. Keine externen Aufrufe; einzige Fremdbibliothek ist Mediabunny (MPL-2.0, lokal unter `assets/vendor/mediabunny/`) für Videos im Browser. Bedien-Doku für das Team: `PRO Wordpress/Doku/Handbuch/Medien-WebP-Duplikate-Suche.md`.
+(bis 1.2.0 „Royals WebP-Konverter“)
+
+Eigenes Plugin für jede WordPress-Seite (getestet mit Vereinsseite und WooCommerce-Shop). Keine externen Aufrufe; einzige Fremdbibliothek ist Mediabunny (MPL-2.0, lokal unter `assets/vendor/mediabunny/`) für Videos im Browser.
 
 ## Was es tut
 
@@ -34,7 +36,7 @@ Eigenes Plugin für potsdamroyals.de. Keine externen Aufrufe; einzige Fremdbibli
 
 | | |
 |---|---|
-| Dateien | `royals-webp-converter.php` (Konverter, Seite, CLI), `includes/class-royals-webp-uploads.php` (Upload, Größen, Felder), `includes/class-royals-webp-duplicates.php` (Duplikate), `includes/class-royals-webp-videos.php` + `assets/video.js`/`video.css` (Videos), `assets/vendor/mediabunny/` |
+| Dateien | `wp-webp-konverter.php` (Konverter, Seite, CLI), `includes/class-royals-webp-uploads.php` (Upload, Größen, Felder), `includes/class-royals-webp-duplicates.php` (Duplikate), `includes/class-royals-webp-videos.php` + `assets/video.js`/`video.css` (Videos), `assets/vendor/mediabunny/` |
 | Optionen | `royals_webp_settings` (quality, only_smaller, batch), `royals_webp_video` (max_res, quality, audio, auto), `royals_webp_log` (Umstellungen), `royals_webp_dupes` (Gruppen), `royals_webp_dupes_ignore` („kein Duplikat“), `royals_webp_version` |
 | Postmeta | `_royals_video` (Video: source upload/bestand, orig, backup, file, bytes, time, settings, stats), `_royals_video_poster` (Standbild → Video), `_royals_webp_converted`, `_royals_fp` (Fingerabdruck), `_royals_alias_of` / `_royals_merge_log` (Kopie), `_royals_aliases` (Original) |
 | Sicherung | `uploads/royals-webp-backup/` (Umstellung), `uploads/royals-webp-backup/duplikate/` (zusammengeführte Kopien), `uploads/royals-webp-backup/videos/` (Video-Originale) |
@@ -45,21 +47,28 @@ Eigenes Plugin für potsdamroyals.de. Keine externen Aufrufe; einzige Fremdbibli
 WP-CLI:
 
 ```bash
-wp royals-webp analyze
-wp royals-webp convert [--limit=<n>]
-wp royals-webp restore [--limit=<n>]
-wp royals-webp sizes [--limit=<n>] [--dry-run]
-wp royals-webp videos [--restore=<id>]
-wp royals-webp repair-yoast
-wp royals-webp dupes scan [--refresh]
-wp royals-webp dupes list [--type=exact|similar]
-wp royals-webp dupes merge <behalten> <kopie>...
-wp royals-webp dupes undo <kopie>... | --all
+wp webp analyze
+wp webp convert [--limit=<n>]
+wp webp restore [--limit=<n>]
+wp webp sizes [--limit=<n>] [--dry-run]
+wp webp videos [--restore=<id>]
+wp webp repair-yoast
+wp webp dupes scan [--refresh]
+wp webp dupes list [--type=exact|similar]
+wp webp dupes merge <behalten> <kopie>...
+wp webp dupes undo <kopie>... | --all
 ```
+
+## 1.2.1 (04.12.2026) – allgemeines Plugin
+- WP-CLI heißt jetzt `wp webp` (der alte Name läuft weiter), Menü „Medien → Bild-Duplikate“ (vorher „Duplikate“), Link „Einstellungen“ in der Plugin-Liste.
+- Neuer Name „WP WebP-Konverter“, Ordner `wp-webp-konverter`, Repo `Infactionfreddy/wp-webp-konverter` (öffentlich). Einstellungen, Sicherungen und Metadaten bleiben.
+- Übernimmt beim Aktivieren eine alte Kopie `royals-webp-converter` (still deaktivieren, Ordner löschen).
+- Im WooCommerce-Shop geprüft: Produktbild-Upload wird WebP (lange Kante ≤ 2560), `woocommerce_thumbnail`, `woocommerce_single` und `woocommerce_gallery_thumbnail` werden erzeugt, 2048×2048 nicht.
+- GitHub: PHPStan, Semgrep (Fehlalarme einzeln begründet markiert), WPCS, Release über Tag `wp-webp-konverter-<version>`.
 
 ## 1.2.0 (09.10.2026)
 
-- Videos: Verkleinern im Browser beim Upload und im Bestand mit Auswahl je Video (Countdown), Upload in Stücken bis 1 GB, Standbild, Abschnitt „Videos“, Feld „Video“, Wiederherstellen, WP-CLI `videos`. Tests: `_testserver/tests/royals-webp/run.sh` (88 + 27 + 19 Prüfungen) und Browser-Tests in Chrome (Doku: `Doku/Handbuch/Medien-WebP-Duplikate-Suche.md`, Abschnitt 2).
+- Videos: Verkleinern im Browser beim Upload und im Bestand mit Auswahl je Video (Countdown), Upload in Stücken bis 1 GB, Standbild, Abschnitt „Videos“, Feld „Video“, Wiederherstellen, WP-CLI `videos`. Tests in einer WordPress-Testinstallation (88 + 27 + 19 Prüfungen) und Browser-Tests in Chrome (Doku: `Doku/Handbuch/Medien-WebP-Duplikate-Suche.md`, Abschnitt 2).
 - Grenzen: Block-Editor (REST) und WP-CLI laden Videos unverändert hoch. Firefox kann keinen AAC-Ton erzeugen (Videos mit AAC-Ton gehen, der Ton wird kopiert); HEVC nur, wo der Browser es dekodiert.
 - Livegang: ganzen Plugin-Ordner hochladen (inkl. `assets/`); keine Datenänderung nötig. Server liefert `.js` als JavaScript aus (die Bibliothek heißt deshalb `mediabunny.min.js`, nicht `.mjs`).
 
@@ -72,8 +81,7 @@ wp royals-webp dupes undo <kopie>... | --all
 - `unserialize` nur noch mit `allowed_classes => ['stdClass']`; fremde Objekte bleiben unverändert.
 - Behoben: GD speicherte 8-Bit-Bilder (Palette) als leere WebP-Datei, ohne einen Fehler zu melden. Jede erzeugte Datei wird jetzt geprüft.
 
-## Repo und Verweise (15.10.2026)
+## Repo und Verweise (04.12.2026)
 
-Eigenes privates Repo: https://github.com/Infactionfreddy/royals-webp-converter. Tag je Version: `royals-webp-converter-<version>`, der Workflow
-`.github/workflows/pruefen.yml` prüft die PHP-Syntax bei jedem Push. Ein Tag baut über `.github/workflows/release.yml` ein Release mit `<slug>.zip` (Update-Kanal, mu-Plugin `royals-updater` im Repo `royals-light`); Tags setzt nur Freddy. Das Theme Royals Light ruft `royals_webp_video_sources()` und `royals_webp_video_extras()` für Hero-Videos auf (abgesichert mit `function_exists`). Dieses Plugin nutzt die Klasse `RMF_Folders` aus Royals Medien-Ordner (`royals-media-folders`) für die Ordnerablage. Rechte kommen über den Filter `royals_webp_capability` aus Royals Gruppen & Rechte.
-Theme und gebundene Plugins: https://github.com/Infactionfreddy/royals-light.
+https://github.com/Infactionfreddy/wp-webp-konverter (öffentlich). Tag je Version: `wp-webp-konverter-<version>`. `.github/workflows/pruefen.yml` prüft jeden Push und Pull-Request (PHP-Syntax 7.4/8.4, WordPress-Sicherheitsregeln, PHPStan, Semgrep, Tests). Ein Tag auf `main` baut über `.github/workflows/release.yml` ein Release mit `wp-webp-konverter.zip`; Seiten mit dem Plugin „WP Update-Kanal“ bekommen es als Update angezeigt. Sicherheitslücken bitte nur über „Report a vulnerability“ melden (siehe SECURITY.md).
+Themes können `royals_webp_video_sources()` und `royals_webp_video_extras()` für Hero-Videos aufrufen (mit `function_exists` absichern). Für die Ordnerablage nutzt dieses Plugin die Klasse `RMF_Folders` aus WP Medien-Ordner, falls aktiv. Rechte über den Filter `royals_webp_capability`.

@@ -1,10 +1,10 @@
 name: Release
 
-# Update-Kanal (Konzept-Update-Kanal-GitHub.md): Tag „theme-<version>“ oder „<plugin>-<version>“ → Zip „<slug>.zip“ am Release.
+# Update-Kanal: Tag „<ordner>-<version>“ (z. B. wp-cve-check-2.2.1) → Zip „<ordner>.zip“ am Release.
 # Gleiche Datei in allen Code-Repos: Theme unter themes/royals-light, gebundene Plugins unter plugins/<slug>, sonst Repo-Wurzel.
 on:
   push:
-    tags: ['theme-*', 'royals-*']
+    tags: ['theme-*', 'royals-*', 'wp-*']
 
 permissions:
   contents: write
@@ -14,6 +14,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Tag muss auf main liegen
+        run: |
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::Tag zeigt auf einen Commit außerhalb von main – erst mergen (Prüfen grün), dann taggen."; exit 1; }
       - name: Zip bauen und Release anlegen
         env:
           GH_TOKEN: ${{ github.token }}
@@ -29,9 +34,10 @@ jobs:
           esac
           [ -f "$kopf" ] || { echo "::error::$kopf fehlt – passt der Tag zum Repo?"; exit 1; }
           grep -Eq "^[[:space:]/*#@]*Version:[[:space:]]*${ver}[[:space:]]*$" "$kopf" || { echo "::error::Version im Kopf von $kopf ist nicht $ver"; exit 1; }
-          grep -Eq "^[[:space:]/*#@]*Update URI:[[:space:]]*https://github.com/${GITHUB_REPOSITORY}[[:space:]]*$" "$kopf" || echo "::warning::$kopf ohne Update URI auf dieses Repo – die Live-Seite sieht dieses Release nicht"
+          grep -Eq "^[[:space:]/*#@]*Update URI:[[:space:]]*https://github.com/${GITHUB_REPOSITORY}[[:space:]]*$" "$kopf" || echo "::warning::$kopf ohne Update URI auf dieses Repo – Seiten sehen dieses Release nicht"
           if [ "$dir" = . ]; then baum=HEAD; else baum="HEAD:$dir"; fi
           git archive --format=zip --prefix="$slug/" -o "$slug.zip" "$baum"
-          zip -dq "$slug.zip" "$slug/.github/*" "$slug/.gitignore" >/dev/null 2>&1 || true
+          # Nur der Plugin-Code geht in die Zip – Prüf- und Entwicklungsdateien nicht
+          zip -dq "$slug.zip" "$slug/.github/*" "$slug/.gitignore" "$slug/.gitattributes" "$slug/tests/*" "$slug/phpunit.xml.dist" "$slug/phpstan.neon.dist" "$slug/phpstan-baseline.neon" >/dev/null 2>&1 || true
           unzip -l "$slug.zip" | tail -1
           gh release create "$TAG" "$slug.zip" --title "$TAG" --notes "Paket $slug $ver (Update-Kanal). Änderungen: README bzw. readme.txt."
