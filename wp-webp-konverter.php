@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name: WP WebP-Konverter
- * Description: Jeder Bild-Upload wird WebP (Qualität 90, lange Kante max. 2560 px) mit festen Standardgrößen, die im Editor auswählbar sind. Videos verkleinert der Browser vor dem Upload zu MP4 (H.264 + AAC) mit Standbild. Bestand: per Knopfdruck nach WebP umstellen bzw. Videos verkleinern (URLs werden mit umgeschrieben, Originale gesichert und wiederherstellbar), fehlende Größen nachziehen, doppelte Bilder finden und zu einem Eintrag zusammenführen. Menü: Medien › WebP-Konverter und Medien › Duplikate. WP-CLI: wp webp analyze|convert|restore|sizes|videos|dupes.
+ * Description: Wandelt Bilder in WebP um, verkleinert Videos, zieht fehlende Bildgrößen nach und findet Duplikate (Medien → Bilder optimieren).
  * Version: 1.3.0
  * Author: infactionfreddy
  * Author URI: https://github.com/Infactionfreddy
