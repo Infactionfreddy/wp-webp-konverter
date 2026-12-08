@@ -14,7 +14,7 @@ final class Royals_WebP_Converter {
 	const OPT_LOG      = 'royals_webp_log';
 	const META_DONE    = '_royals_webp_converted';
 	const META_ALIAS   = '_royals_alias_of';
-	const VERSION      = '1.2.1';
+	const VERSION      = '1.3.0';
 	const BACKUP_DIR   = 'royals-webp-backup';
 	const NONCE        = 'royals_webp_nonce';
 
@@ -705,7 +705,7 @@ final class Royals_WebP_Converter {
 	/* ------------------------------------------------------------------ Admin-Seite */
 
 	public function menu() {
-		add_media_page( 'WebP-Konverter', 'WebP-Konverter', self::cap(), 'royals-webp', array( $this, 'page' ) );
+		add_media_page( 'Bilder optimieren', 'Bilder optimieren', self::cap(), 'royals-webp', array( $this, 'page' ) );
 	}
 
 	public function page() {
@@ -731,7 +731,7 @@ final class Royals_WebP_Converter {
 		uasort( $sizes, function ( $x, $y ) { return ( $x['width'] ?: $x['height'] ) <=> ( $y['width'] ?: $y['height'] ); } );
 		?>
 		<div class="wrap royals-webp">
-			<h1>WebP-Konverter</h1>
+			<h1>Bilder optimieren</h1>
 			<?php if ( ! $this->webp_supported() ) : ?>
 				<div class="notice notice-error"><p>Die PHP-Bildbibliothek (GD/Imagick) kann kein WebP schreiben. Konvertierung nicht möglich.</p></div>
 			<?php endif; ?>
