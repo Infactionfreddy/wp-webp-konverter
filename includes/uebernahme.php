@@ -23,6 +23,10 @@ if ( ! function_exists( 'wp_plugin_uebernahme' ) ) {
 		if ( '' === $alt || ! is_dir( $dir ) || ! current_user_can( 'delete_plugins' ) ) {
 			return;
 		}
+		// Nie den eigenen Ordner löschen (neuer Code per FTP oder Update in den alten Ordner gelegt).
+		if ( realpath( $dir ) === realpath( dirname( __DIR__ ) ) ) {
+			return;
+		}
 		require_once ABSPATH . 'wp-admin/includes/plugin.php';
 		foreach ( array_keys( get_plugins( '/' . $alt ) ) as $datei ) {
 			$datei = $alt . '/' . $datei;
