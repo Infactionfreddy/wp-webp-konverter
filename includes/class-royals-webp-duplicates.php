@@ -1217,7 +1217,7 @@ final class Royals_WebP_Duplicates {
 		$images  = $this->count_images();
 		$left    = count( $this->ids_without_fp( 100000 ) );
 		?>
-		<div class="wrap royals-dupes">
+		<div class="wrap royals-dupes wp-plg">
 			<h1>Bild-Duplikate</h1>
 			<p style="max-width:820px">Findet Bilder, die mehrfach hochgeladen wurden – <strong>identisch</strong> (gleiche Datei) oder <strong>ähnlich</strong> (gleiches Motiv und Seitenverhältnis, andere Pixelgröße). Beim Zusammenführen zeigen alle Verwendungen der Kopien auf den behaltenen Eintrag, die Kopien verschwinden aus der Mediathek, ihre Dateien kommen in die Sicherung. Jede Zusammenführung lässt sich unten zurücknehmen.</p>
 
@@ -1304,6 +1304,7 @@ final class Royals_WebP_Duplicates {
 			<?php else : ?>
 				<p>Noch nichts zusammengeführt.</p>
 			<?php endif; ?>
+			<?php Royals_WebP_Converter::fuss(); ?>
 		</div>
 		<style>
 			.royals-dupes .rd-bar{display:flex;gap:16px;align-items:center;margin:12px 0;position:sticky;top:32px;background:#f0f0f1;padding:8px 0;z-index:5}

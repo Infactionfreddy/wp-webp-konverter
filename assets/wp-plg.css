@@ -1,0 +1,11 @@
+/* WP-Plugins (infactionfreddy): gemeinsamer Seitenkopf und -fuß. Byte-gleich in jedem Plugin; Prüfung: tools/plg-css-gleich.sh */
+.wp-plg > h1 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.wp-plg-status { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; line-height: 1.6; border: 1px solid currentColor; background: #fff; }
+.wp-plg-status::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.wp-plg-status.is-ok { color: #00742b; }
+.wp-plg-status.is-warn { color: #8a5a00; }
+.wp-plg-status.is-fehler { color: #b32d2e; }
+.wp-plg-status.is-aus { color: #50575e; }
+.wp-plg-fuss { margin: 32px 0 8px; padding-top: 12px; border-top: 1px solid #dcdcde; color: #50575e; font-size: 12px; }
+.wp-plg-fuss a { color: inherit; }
+@media (max-width: 782px) { .wp-plg > h1 { font-size: 20px; } }

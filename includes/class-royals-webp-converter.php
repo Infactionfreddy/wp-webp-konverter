@@ -42,6 +42,7 @@ final class Royals_WebP_Converter {
 	private function __construct() {
 		$this->uploads = new Royals_WebP_Uploads( $this );
 		add_action( 'admin_menu', array( $this, 'menu' ) );
+		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'stil' ) );
 		add_filter( 'plugin_action_links_' . plugin_basename( dirname( __DIR__ ) . '/wp-webp-konverter.php' ), array( $this, 'aktionslinks' ) );
 		add_action( 'admin_init', array( $this, 'handle_settings' ) );
 		add_action( 'admin_init', array( $this, 'maybe_upgrade' ) );
@@ -704,6 +705,19 @@ final class Royals_WebP_Converter {
 
 	/* ------------------------------------------------------------------ Admin-Seite */
 
+	/** Gemeinsamer Seitenstil (wp-plg) für „Bilder optimieren“ und „Bild-Duplikate“. */
+	public static function stil( $hook ) {
+		if ( in_array( $hook, array( 'media_page_royals-webp', 'media_page_royals-duplikate' ), true ) ) {
+			wp_enqueue_style( 'wp-plg', plugins_url( 'assets/wp-plg.css', dirname( __DIR__ ) . '/wp-webp-konverter.php' ), array(), self::VERSION );
+		}
+	}
+
+	/** Einheitlicher Fuß (Name, Version, Update-URI aus dem Plugin-Kopf). */
+	public static function fuss() {
+		$k = get_file_data( dirname( __DIR__ ) . '/wp-webp-konverter.php', array( 'n' => 'Plugin Name', 'v' => 'Version', 'u' => 'Update URI' ) );
+		printf( '<p class="wp-plg-fuss">%s %s · infactionfreddy · <a href="%s" target="_blank" rel="noopener">GitHub</a></p>', esc_html( $k['n'] ), esc_html( $k['v'] ), esc_url( $k['u'] ) );
+	}
+
 	public function menu() {
 		add_media_page( 'Bilder optimieren', 'Bilder optimieren', self::cap(), 'royals-webp', array( $this, 'page' ) );
 	}
@@ -730,7 +744,7 @@ final class Royals_WebP_Converter {
 		$sizes  = wp_get_registered_image_subsizes();
 		uasort( $sizes, function ( $x, $y ) { return ( $x['width'] ?: $x['height'] ) <=> ( $y['width'] ?: $y['height'] ); } );
 		?>
-		<div class="wrap royals-webp">
+		<div class="wrap royals-webp wp-plg">
 			<h1>Bilder optimieren</h1>
 			<?php if ( ! $this->webp_supported() ) : ?>
 				<div class="notice notice-error"><p>Die PHP-Bildbibliothek (GD/Imagick) kann kein WebP schreiben. Konvertierung nicht möglich.</p></div>
@@ -820,8 +834,9 @@ final class Royals_WebP_Converter {
 
 			<?php if ( class_exists( 'Royals_WebP_Duplicates' ) ) : ?>
 			<h2>Doppelte Bilder</h2>
-			<p>Gleiche Bilder, die mehrfach hochgeladen wurden, findest und vereinst du unter <a href="<?php echo esc_url( admin_url( 'upload.php?page=' . Royals_WebP_Duplicates::PAGE ) ); ?>">Medien › Duplikate</a>.</p>
+			<p>Gleiche Bilder, die mehrfach hochgeladen wurden, findest und vereinst du unter <a href="<?php echo esc_url( admin_url( 'upload.php?page=' . Royals_WebP_Duplicates::PAGE ) ); ?>">Medien › Bild-Duplikate</a>.</p>
 			<?php endif; ?>
+			<?php self::fuss(); ?>
 		</div>
 		<script>
 		(function(){
