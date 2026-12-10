@@ -9,3 +9,8 @@
 .wp-plg-fuss { margin: 32px 0 8px; padding-top: 12px; border-top: 1px solid #dcdcde; color: #50575e; font-size: 12px; }
 .wp-plg-fuss a { color: inherit; }
 @media (max-width: 782px) { .wp-plg > h1 { font-size: 20px; } }
+/* Handy: breite Tabellen scrollen in sich, Auswahl-/Eingabefelder sprengen die Seite nicht. */
+@media (max-width: 782px) {
+	.wp-plg table, .wp-plg .widefat, .wp-plg .rp-liste { display: block; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+	.wp-plg select, .wp-plg input[type="text"], .wp-plg input[type="url"], .wp-plg input[type="search"], .wp-plg textarea { max-width: 100%; }
+}
