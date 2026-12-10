@@ -8,7 +8,7 @@
  * Plugin URI: https://github.com/Infactionfreddy/wp-webp-konverter
  * Requires PHP: 7.4
  * Requires at least: 6.4
- * Text Domain: royals-webp
+ * Text Domain: wp-webp-konverter
  * License: GPL-2.0-or-later
  * Update URI: https://github.com/Infactionfreddy/wp-webp-konverter
  *
