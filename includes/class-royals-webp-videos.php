@@ -128,7 +128,7 @@ final class Royals_WebP_Videos {
 		}
 		check_admin_referer( Royals_WebP_Converter::NONCE );
 		$this->save_settings( wp_unslash( $_POST ) );
-		wp_safe_redirect( add_query_arg( array( 'page' => 'royals-webp', 'saved' => 1 ), admin_url( 'upload.php' ) ) . '#rw-videos' );
+		wp_safe_redirect( add_query_arg( array( 'page' => 'royals-webp', 'tab' => 'video', 'saved' => 1 ), admin_url( 'upload.php' ) ) . '#rw-videos' );
 		exit;
 	}
 
@@ -984,7 +984,7 @@ final class Royals_WebP_Videos {
 			'tolerance' => self::TOLERANCE,
 			'maxUpload' => (int) wp_max_upload_size(),
 			'ext'       => self::EXT,
-			'settings'  => $manage ? admin_url( 'upload.php?page=royals-webp#rw-videos' ) : '',
+			'settings'  => $manage ? admin_url( 'upload.php?page=royals-webp&tab=video#rw-videos' ) : '',
 		);
 	}
 

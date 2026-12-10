@@ -1219,6 +1219,7 @@ final class Royals_WebP_Duplicates {
 		?>
 		<div class="wrap royals-dupes wp-plg">
 			<h1>Bild-Duplikate</h1>
+			<?php Royals_WebP_Converter::tabs( 'dup' ); ?>
 			<p style="max-width:820px">Findet Bilder, die mehrfach hochgeladen wurden – <strong>identisch</strong> (gleiche Datei) oder <strong>ähnlich</strong> (gleiches Motiv und Seitenverhältnis, andere Pixelgröße). Beim Zusammenführen zeigen alle Verwendungen der Kopien auf den behaltenen Eintrag, die Kopien verschwinden aus der Mediathek, ihre Dateien kommen in die Sicherung. Jede Zusammenführung lässt sich unten zurücknehmen.</p>
 
 			<p>

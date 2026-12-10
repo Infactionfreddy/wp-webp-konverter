@@ -1,0 +1,20 @@
+/* WP WebP-Konverter: Reiter, Statuskacheln, Karten (Entwurf Medien #263). Nur auf den eigenen Seiten geladen. */
+.rw-tabs{display:flex;gap:4px;border-bottom:1px solid #dcdcde;margin:12px 0 20px;flex-wrap:wrap}
+.rw-tabs a{padding:10px 14px;font-weight:600;color:#646970;text-decoration:none;border-bottom:3px solid transparent;margin-bottom:-1px}
+.rw-tabs a:hover{color:#1d2327}
+.rw-tabs a[aria-current=page]{color:#3858e9;border-bottom-color:#3858e9}
+.rw-tabs a:focus-visible{outline:2px solid #3858e9;outline-offset:2px}
+.rw-kacheln{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:0 0 20px;max-width:1080px}
+.rw-kachel{position:relative;background:#fff;border:1px solid #dcdcde;border-radius:8px;padding:14px 16px}
+.rw-kachel::before{content:"";position:absolute;left:16px;top:12px;width:8px;height:8px;border-radius:50%;background:#dcdcde}
+.rw-kachel.ok::before{background:#00a32a}.rw-kachel.warn::before{background:#dba617}
+.rw-kachel b{display:block;margin-top:14px;font-size:26px;line-height:1.1}
+.rw-kachel.warn b{color:#b26200}
+.rw-kachel span{color:#646970;font-size:13px}
+.rw-karte{background:#fff;border:1px solid #dcdcde;border-radius:8px;padding:18px 20px;margin:0 0 16px;max-width:1080px}
+.rw-karte>h2{margin:0 0 6px;font-size:16px;padding:0}
+.rw-karte p{max-width:none}
+.rw-karte details{margin-top:10px}.rw-karte summary{cursor:pointer;color:#3858e9;font-weight:600}
+.rw-balken{height:8px;border-radius:99px;background:#dcdcde;overflow:hidden;margin:8px 0}
+.rw-balken i{display:block;height:100%;background:#00a32a}
+@media (max-width:782px){.rw-kacheln{grid-template-columns:1fr 1fr}.rw-karte{padding:14px}}

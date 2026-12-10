@@ -708,7 +708,9 @@ final class Royals_WebP_Converter {
 	/** Gemeinsamer Seitenstil (wp-plg) für „Bilder optimieren“ und „Bild-Duplikate“. */
 	public static function stil( $hook ) {
 		if ( in_array( $hook, array( 'media_page_royals-webp', 'media_page_royals-duplikate' ), true ) ) {
-			wp_enqueue_style( 'wp-plg', plugins_url( 'assets/wp-plg.css', dirname( __DIR__ ) . '/wp-webp-konverter.php' ), array(), self::VERSION );
+			$haupt = dirname( __DIR__ ) . '/wp-webp-konverter.php';
+			wp_enqueue_style( 'wp-plg', plugins_url( 'assets/wp-plg.css', $haupt ), array(), self::VERSION );
+			wp_enqueue_style( 'rw-medien-optik', plugins_url( 'assets/medien-optik.css', $haupt ), array( 'wp-plg' ), self::VERSION . '.' . filemtime( dirname( __DIR__ ) . '/assets/medien-optik.css' ) );
 		}
 	}
 
@@ -716,6 +718,22 @@ final class Royals_WebP_Converter {
 	public static function fuss() {
 		$k = get_file_data( dirname( __DIR__ ) . '/wp-webp-konverter.php', array( 'n' => 'Plugin Name', 'v' => 'Version', 'u' => 'Update URI' ) );
 		printf( '<p class="wp-plg-fuss">%s %s · infactionfreddy · <a href="%s" target="_blank" rel="noopener">GitHub</a></p>', esc_html( $k['n'] ), esc_html( $k['v'] ), esc_url( $k['u'] ) );
+	}
+
+	/** Reiter „Bilder optimieren · Videos · Bild-Duplikate“ (gleiche Leiste auf allen drei Seiten). */
+	public static function tabs( $aktiv ) {
+		$eintraege = array(
+			'bilder' => array( 'Bilder optimieren', admin_url( 'upload.php?page=royals-webp' ) ),
+			'video'  => array( 'Videos', admin_url( 'upload.php?page=royals-webp&tab=video' ) ),
+		);
+		if ( class_exists( 'Royals_WebP_Duplicates' ) ) {
+			$eintraege['dup'] = array( 'Bild-Duplikate', admin_url( 'upload.php?page=' . Royals_WebP_Duplicates::PAGE ) );
+		}
+		echo '<nav class="rw-tabs" aria-label="Medien-Werkzeuge">';
+		foreach ( $eintraege as $k => $e ) {
+			printf( '<a href="%s"%s>%s</a>', esc_url( $e[1] ), $k === $aktiv ? ' aria-current="page"' : '', esc_html( $e[0] ) );
+		}
+		echo '</nav>';
 	}
 
 	public function menu() {
@@ -742,10 +760,13 @@ final class Royals_WebP_Converter {
 		}
 		$labels = Royals_WebP_Uploads::labels();
 		$sizes  = wp_get_registered_image_subsizes();
+		$tab    = isset( $_GET['tab'] ) && 'video' === sanitize_key( wp_unslash( $_GET['tab'] ) ) ? 'video' : 'bilder'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- nur Anzeige
+		$bilder = 'bilder' === $tab;
 		uasort( $sizes, function ( $x, $y ) { return ( $x['width'] ?: $x['height'] ) <=> ( $y['width'] ?: $y['height'] ); } );
 		?>
 		<div class="wrap royals-webp wp-plg">
-			<h1>Bilder optimieren</h1>
+			<h1><?php echo $bilder ? 'Bilder optimieren' : 'Videos'; ?></h1>
+			<?php self::tabs( $tab ); ?>
 			<?php if ( ! $this->webp_supported() ) : ?>
 				<div class="notice notice-error"><p>Die PHP-Bildbibliothek (GD/Imagick) kann kein WebP schreiben. Konvertierung nicht möglich.</p></div>
 			<?php endif; ?>
@@ -753,8 +774,19 @@ final class Royals_WebP_Converter {
 				<div class="notice notice-success is-dismissible"><p>Einstellungen gespeichert.</p></div>
 			<?php endif; ?>
 
+			<?php if ( $bilder ) : ?>
+			<?php $anteil = $a['total'] ? min( 100, round( 100 * ( $a['converted'] + max( 0, $a['total'] - $a['candidates'] - $a['converted'] ) ) / $a['total'], 1 ) ) : 100; ?>
+			<div class="rw-kacheln">
+				<div class="rw-kachel <?php echo $a['candidates'] ? 'warn' : 'ok'; ?>"><b><?php echo (int) ( $a['total'] - $a['candidates'] ); ?> / <?php echo (int) $a['total']; ?></b><span>Bilder als WebP</span></div>
+				<div class="rw-kachel"><b><?php echo esc_html( size_format( $a['bytes_total'] ) ); ?></b><span>Speicher (Original + Größen)</span></div>
+				<div class="rw-kachel <?php echo $a['candidates'] ? 'warn' : 'ok'; ?>"><b><?php echo (int) $a['candidates']; ?></b><span>warten auf Umstellung</span></div>
+				<div class="rw-kachel <?php echo $a['missing_sizes'] ? 'warn' : 'ok'; ?>"><b><?php echo (int) $a['missing_sizes']; ?></b><span>Bilder mit fehlenden Größen</span></div>
+			</div>
+
+			<div class="rw-karte">
 			<h2>Neue Uploads</h2>
 			<p style="max-width:760px">Jedes hochgeladene JPEG, PNG und unbewegte GIF wird sofort zu <strong>WebP mit Qualität <?php echo (int) $s['quality']; ?></strong>, die lange Kante auf höchstens <?php echo (int) Royals_WebP_Uploads::MAX_EDGE; ?> px begrenzt und Handyfotos richtig gedreht. Das Ausgangsformat wird nicht aufbewahrt. Bewegte GIFs und SVGs bleiben unverändert. In der Mediathek bleibt es <strong>ein Eintrag</strong>; diese Größen werden dazu angelegt und sind beim Einfügen unter „Größe“ bzw. im Bild-Block unter „Auflösung“ wählbar:</p>
+			<details><summary>Bildgrößen, die erzeugt werden</summary>
 			<table class="widefat striped" style="max-width:760px">
 				<thead><tr><th>Auswahl im Editor</th><th>Maße</th><th>Interner Name</th></tr></thead>
 				<tbody>
@@ -774,9 +806,13 @@ final class Royals_WebP_Converter {
 				</tbody>
 			</table>
 			<p class="description">Nicht mehr erzeugt: <?php echo esc_html( implode( ', ', Royals_WebP_Uploads::DROPPED_SIZES ) ); ?> (liegt zwischen „Breitbild“ und „Original“). Die Liste aller Größen eines Bildes steht in den Dateidetails unter „Bildgrößen“.</p>
-			<p style="max-width:760px">Videos werden beim Hochladen im Browser verkleinert – Einstellungen und vorhandene Videos im Abschnitt <a href="#rw-videos">Videos</a>.</p>
+			</details>
+			<p style="max-width:760px">Videos werden beim Hochladen im Browser verkleinert – Einstellungen und vorhandene Videos im Reiter <a href="<?php echo esc_url( admin_url( 'upload.php?page=royals-webp&tab=video' ) ); ?>">Videos</a>.</p>
+			</div>
 
+			<div class="rw-karte">
 			<h2>Analyse <small style="font-weight:normal">(Stand <?php echo esc_html( wp_date( 'H:i', $a['time'] ) ); ?> Uhr)</small> <button type="button" class="button" id="rw-analyze">Neu analysieren</button></h2>
+			<div class="rw-balken" role="img" aria-label="<?php echo esc_attr( $anteil . ' Prozent als WebP' ); ?>"><i style="width:<?php echo esc_attr( $anteil ); ?>%"></i></div>
 			<table class="widefat striped" style="max-width:760px">
 				<thead><tr><th>Typ</th><th>Bilder</th><th>Speicher (Original + Größen)</th></tr></thead>
 				<tbody>
@@ -804,7 +840,9 @@ final class Royals_WebP_Converter {
 				</tbody></table>
 			</details>
 			<?php endif; ?>
+			</div>
 
+			<div class="rw-karte">
 			<h2>Einstellungen</h2>
 			<form method="post">
 				<?php wp_nonce_field( self::NONCE ); ?>
@@ -815,29 +853,31 @@ final class Royals_WebP_Converter {
 				</table>
 				<p><button class="button" name="royals_webp_save" value="1">Einstellungen speichern</button></p>
 			</form>
+			</div>
 
+			<div class="rw-karte">
 			<h2>Bestand umstellen</h2>
 			<p style="max-width:760px">Original und alle Bildgrößen werden als WebP neu geschrieben, die Bild-Adressen in Beiträgen, Seiten, Metadaten und Optionen angepasst. Die Originale wandern nach <code>uploads/<?php echo esc_html( self::BACKUP_DIR ); ?>/</code> und lassen sich jederzeit zurückholen. Bilder, die schon WebP sind, werden nicht erneut komprimiert.</p>
 			<p>
 				<button type="button" class="button button-primary button-hero" id="rw-start" <?php disabled( ! $this->webp_supported() || ! $a['candidates'] ); ?>>Alle <?php echo (int) $a['candidates']; ?> Bilder nach WebP umstellen</button>
 				<button type="button" class="button button-hero" id="rw-restore" <?php disabled( ! $log ); ?>>Alle <?php echo count( $log ); ?> wiederherstellen</button>
 			</p>
+			</div>
 
+			<div class="rw-karte">
 			<h2>Fehlende Größen nachziehen</h2>
 			<p style="max-width:760px">Erzeugt bei älteren Bildern die Größen, die noch nie angelegt wurden oder deren Datei fehlt – aus dem vorhandenen Original, ohne die bestehenden Dateien anzufassen. Bilder, deren Original fehlt, werden übersprungen.</p>
 			<p><button type="button" class="button button-hero" id="rw-sizes" <?php disabled( ! $a['missing_sizes'] ); ?>>Bei <?php echo (int) $a['missing_sizes']; ?> Bildern Größen ergänzen</button>
 				<button type="button" class="button button-hero" id="rw-stop" disabled>Stopp</button></p>
 			<div id="rw-progress" style="display:none;max-width:760px"><div style="background:#e3e3e3;border-radius:3px;height:18px;overflow:hidden"><div id="rw-bar" style="background:#e3001b;height:100%;width:0"></div></div><p id="rw-status" style="margin:6px 0"></p></div>
 			<pre id="rw-log" style="max-width:760px;max-height:320px;overflow:auto;background:#fff;border:1px solid #e3e3e3;padding:10px;display:none"></pre>
-
-			<?php Royals_WebP_Videos::instance()->section(); ?>
-
-			<?php if ( class_exists( 'Royals_WebP_Duplicates' ) ) : ?>
-			<h2>Doppelte Bilder</h2>
-			<p>Gleiche Bilder, die mehrfach hochgeladen wurden, findest und vereinst du unter <a href="<?php echo esc_url( admin_url( 'upload.php?page=' . Royals_WebP_Duplicates::PAGE ) ); ?>">Medien › Bild-Duplikate</a>.</p>
+			</div>
+			<?php else : ?>
+				<?php Royals_WebP_Videos::instance()->section(); ?>
 			<?php endif; ?>
 			<?php self::fuss(); ?>
 		</div>
+		<?php if ( $bilder ) : ?>
 		<script>
 		(function(){
 			var ajax = <?php echo wp_json_encode( admin_url( 'admin-ajax.php' ) ); ?>, nonce = <?php echo wp_json_encode( $nonce ); ?>;
@@ -869,6 +909,7 @@ final class Royals_WebP_Converter {
 			$('rw-analyze').addEventListener('click', function(){ this.disabled=true; post('royals_webp_analyze').then(function(){ location.reload(); }); });
 		})();
 		</script>
+		<?php endif; ?>
 		<?php
 	}
 
