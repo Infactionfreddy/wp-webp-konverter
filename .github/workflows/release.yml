@@ -40,4 +40,5 @@ jobs:
           # Nur der Plugin-Code geht in die Zip – Prüf- und Entwicklungsdateien nicht
           zip -dq "$slug.zip" "$slug/.github/*" "$slug/.gitignore" "$slug/.gitattributes" "$slug/tests/*" "$slug/phpunit.xml.dist" "$slug/phpstan.neon.dist" "$slug/phpstan-baseline.neon" >/dev/null 2>&1 || true
           unzip -l "$slug.zip" | tail -1
-          gh release create "$TAG" "$slug.zip" --title "$TAG" --notes "Paket $slug $ver (Update-Kanal). Änderungen: README bzw. readme.txt."
+          sha256sum "$slug.zip" > "$slug.zip.sha256"
+          gh release create "$TAG" "$slug.zip" "$slug.zip.sha256" --title "$TAG" --notes "Paket $slug $ver (Update-Kanal). Änderungen: README bzw. readme.txt."
