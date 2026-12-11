@@ -69,7 +69,7 @@ if ( ! function_exists( 'wp_plugin_uebernahme' ) ) {
 				return;
 			}
 			echo '<div class="notice notice-error"><p>' . esc_html(
-				'Alte Plugin-Kopie bitte per FTP oder Git entfernen – NICHT über „Löschen“ in WordPress, das löscht die Einstellungen des neuen Plugins: ' . implode( ', ', $offen )
+				__( 'Alte Plugin-Kopie bitte per FTP oder Git entfernen – NICHT über „Löschen“ in WordPress, das löscht die Einstellungen des neuen Plugins: ', 'wp-webp-konverter' ) . implode( ', ', $offen )
 			) . '</p></div>';
 		}
 	);

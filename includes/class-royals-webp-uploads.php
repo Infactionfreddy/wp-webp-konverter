@@ -21,6 +21,8 @@ final class Royals_WebP_Uploads {
 
 	/** @var array<string,array> IPTC/EXIF-Angaben der umgewandelten Uploads, Schluessel = neuer Pfad. */
 	private $pending_meta = array();
+	/** @var array<string,array> Original upload files to attach as reversible per-image records. */
+	private $pending_originals = array();
 
 	public function __construct( Royals_WebP_Converter $conv ) {
 		$this->conv = $conv;
@@ -35,6 +37,10 @@ final class Royals_WebP_Uploads {
 		// WordPress 7.1 rechnet Bildgroessen im Block-Editor sonst im Browser (nur unter HTTPS) – dann gelten weder
 		// WebP-Original noch Qualitaet noch Groessenliste. Alles bleibt auf dem Server, einheitlich fuer jeden Upload-Weg.
 		add_filter( 'wp_client_side_media_processing_enabled', '__return_false' );
+		add_action( 'wp_enqueue_media', array( $this, 'enqueue_sizes_assets' ) );
+		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_sizes_assets' ) );
+		add_action( 'add_attachment', array( $this, 'save_upload_original_record' ) );
+		add_filter( 'wp_generate_attachment_metadata', array( $this, 'save_upload_original_metadata' ), 1, 2 );
 	}
 
 	/* ------------------------------------------------------------------ Upload */
@@ -91,7 +97,31 @@ final class Royals_WebP_Uploads {
 			@rename( $work, $src ); // phpcs:ignore WordPress.PHP.NoSilencedErrors -- Lieber das Ausgangsformat behalten als einen Upload verlieren.
 			return $upload;
 		}
-		wp_delete_file( $work );
+		$settings = $this->conv->settings();
+		if ( ! empty( $settings['upload_only_smaller'] ) && filesize( $saved ) >= filesize( $work ) ) {
+			wp_delete_file( $saved );
+			@rename( $work, $src ); // phpcs:ignore WordPress.PHP.NoSilencedErrors
+			return $upload;
+		}
+		if ( ! empty( $settings['keep_original'] ) ) {
+			$this->conv->protect_backup_dir( true );
+			$relative = ltrim( str_replace( wp_normalize_path( $up['basedir'] ), '', wp_normalize_path( $src ) ), '/' );
+			$backup = Royals_WebP_Converter::upload_path( Royals_WebP_Converter::BACKUP_DIR . '/' . $relative );
+			if ( $backup && wp_mkdir_p( dirname( $backup ) ) && ! file_exists( $backup ) && @rename( $work, $backup ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors
+				$new_relative = ltrim( str_replace( wp_normalize_path( $up['basedir'] ), '', wp_normalize_path( $saved ) ), '/' );
+				$this->pending_originals[ wp_normalize_path( $saved ) ] = array(
+					'old_file' => $relative, 'new_file' => $new_relative, 'old_mime' => $type, 'old_meta' => array(),
+					'old_files' => array( $relative ), 'map' => array( $relative => $new_relative ),
+					'old_bytes' => (int) filesize( $backup ), 'new_bytes' => (int) filesize( $saved ), 'time' => time(), 'upload' => true,
+				);
+			} else {
+				wp_delete_file( $saved );
+				@rename( $work, $src ); // phpcs:ignore WordPress.PHP.NoSilencedErrors
+				return $upload;
+			}
+		} else {
+			wp_delete_file( $work );
+		}
 		if ( is_array( $image_meta ) ) {
 			$this->pending_meta[ wp_normalize_path( $saved ) ] = $image_meta;
 		}
@@ -108,10 +138,36 @@ final class Royals_WebP_Uploads {
 	 */
 	private function write_webp( $src, $dest, $type ) {
 		$quality = (int) $this->conv->settings()['quality'];
+		$settings = $this->conv->settings();
+		$size = @getimagesize( $src ); // phpcs:ignore WordPress.PHP.NoSilencedErrors
+		if ( is_array( $size ) && isset( $size[0], $size[1] ) ) {
+			$required = (int) $size[0] * (int) $size[1] * 5 + 16 * MB_IN_BYTES;
+			$limit = wp_convert_hr_to_bytes( ini_get( 'memory_limit' ) );
+			if ( $limit > 0 && memory_get_usage( true ) + $required > $limit ) { return new WP_Error( 'royals_webp_memory', __( 'Nicht genügend Arbeitsspeicher für dieses Bild.', 'wp-webp-konverter' ) ); }
+		}
+		if ( 'image/png' === $type && ! empty( $settings['upload_lossless'] ) ) {
+			if ( ! class_exists( 'Imagick' ) ) { return new WP_Error( 'royals_webp_lossless', __( 'Imagick für verlustfreies WebP ist nicht verfügbar.', 'wp-webp-konverter' ) ); }
+			try {
+				$image = new Imagick( $src );
+				if ( method_exists( $image, 'autoOrientImage' ) ) { $image->autoOrientImage(); }
+				if ( max( $image->getImageWidth(), $image->getImageHeight() ) > self::MAX_EDGE ) { $image->thumbnailImage( self::MAX_EDGE, self::MAX_EDGE, true, true ); }
+				$image->setImageFormat( 'WEBP' );
+				$image->setImageOption( 'webp:lossless', 'true' );
+				$image->setImageCompressionQuality( 100 );
+				$image->writeImage( $dest );
+				$image->clear();
+				if ( self::valid_webp( $dest ) ) { return $dest; }
+				wp_delete_file( $dest );
+			} catch ( Throwable $e ) {
+				wp_delete_file( $dest );
+				return new WP_Error( 'royals_webp_lossless', __( 'Imagick konnte kein verlustfreies WebP erzeugen.', 'wp-webp-konverter' ) );
+			}
+			return new WP_Error( 'royals_webp_lossless', __( 'Imagick konnte kein gültiges WebP erzeugen.', 'wp-webp-konverter' ) );
+		}
 		// GD schreibt Palette-Bilder (GIF, 8-Bit-PNG) als leere WebP-Datei: vorher in Truecolor umwandeln.
 		$tmp = 'image/jpeg' === $type ? '' : $this->truecolor_copy( $src, $type );
 		$ed  = wp_get_image_editor( $tmp ? $tmp : $src );
-		$out = new WP_Error( 'royals_webp', 'WebP konnte nicht gespeichert werden' );
+		$out = new WP_Error( 'royals_webp', __( 'WebP konnte nicht gespeichert werden', 'wp-webp-konverter' ) );
 		if ( is_wp_error( $ed ) ) {
 			$out = $ed;
 		} else {
@@ -205,6 +261,21 @@ final class Royals_WebP_Uploads {
 		return $keep;
 	}
 
+	/** Add retained upload originals to the same per-image restore queue as bulk conversions. */
+	public function save_upload_original_record( $attachment_id ) {
+		$path = get_attached_file( $attachment_id );
+		$key = wp_normalize_path( (string) $path );
+		if ( isset( $this->pending_originals[ $key ] ) ) {
+			update_post_meta( $attachment_id, '_royals_webp_undo', $this->pending_originals[ $key ] );
+			unset( $this->pending_originals[ $key ] );
+		}
+	}
+
+	public function save_upload_original_metadata( $metadata, $attachment_id ) {
+		$this->save_upload_original_record( $attachment_id );
+		return $metadata;
+	}
+
 	/* ------------------------------------------------------------------ Qualitaet und Groessen */
 
 	public function quality( $quality, $mime = '' ) {
@@ -228,8 +299,8 @@ final class Royals_WebP_Uploads {
 			'thumbnail'    => 'Vorschau',
 			'medium'       => 'Klein',
 			'medium_large' => 'Mittel',
-			'large'        => 'Groß',
-			'1536x1536'    => 'Sehr groß',
+			'large'        => __( 'Groß', 'wp-webp-konverter' ),
+			'1536x1536'    => __( 'Sehr groß', 'wp-webp-konverter' ),
 			'royals-card'  => 'Karte 16:9',
 			'royals-team'  => 'Hochformat',
 			'royals-hero'  => 'Breitbild',
@@ -318,27 +389,42 @@ final class Royals_WebP_Uploads {
 		$rows = '';
 		foreach ( $sizes as $s ) {
 			$rows .= sprintf(
-				'<tr><th scope="row">%1$s</th><td>%2$d×%3$d</td><td>%4$s</td><td><a href="%5$s" target="_blank" rel="noopener">öffnen</a> · <button type="button" class="button-link rwu-copy" data-url="%5$s">kopieren</button></td></tr>',
+				'<tr><th scope="row">%1$s</th><td>%2$d×%3$d</td><td>%4$s</td><td><a href="%5$s" target="_blank" rel="noopener">%6$s</a> · <button type="button" class="button-link rwu-copy" data-url="%5$s">%7$s</button></td></tr>',
 				esc_html( $s['label'] ),
 				$s['width'],
 				$s['height'],
 				esc_html( $s['bytes'] ? size_format( $s['bytes'], $s['bytes'] < MB_IN_BYTES ? 0 : 1 ) : '–' ),
-				esc_url( $s['url'] )
+				esc_url( $s['url'] ),
+				esc_html__( 'öffnen', 'wp-webp-konverter' ),
+				esc_html__( 'kopieren', 'wp-webp-konverter' )
 			);
 		}
-		$html  = '<details class="rwu-sizes"><summary>' . esc_html( sprintf( '%d Größen anzeigen', count( $sizes ) ) ) . '</summary>';
+		$html  = '<details class="rwu-sizes"><summary>' . esc_html( sprintf( __( '%d Größen anzeigen', 'wp-webp-konverter' ), count( $sizes ) ) ) . '</summary>';
 		$html .= '<table class="rwu-sizes__table"><tbody>' . $rows . '</tbody></table></details>';
-		$html .= '<style>.rwu-sizes summary{cursor:pointer}.rwu-sizes__table{border-collapse:collapse;margin-top:6px;font-size:12px;width:100%}.rwu-sizes__table th,.rwu-sizes__table td{padding:2px 6px 2px 0;text-align:left;white-space:nowrap;font-weight:400}.rwu-sizes__table th{font-weight:600}.rwu-sizes__table td:nth-child(3){text-align:right}</style>';
-		$html .= '<script>(function(){if(window.rwuCopy)return;window.rwuCopy=1;document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest(".rwu-copy");if(!b)return;e.preventDefault();var u=b.getAttribute("data-url");(navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(function(){b.textContent="kopiert ✓";setTimeout(function(){b.textContent="kopieren";},1500);},function(){window.prompt("Adresse kopieren:",u);});});})();</script>';
 
 		$fields['royals_webp_sizes'] = array(
-			'label'         => 'Bildgrößen',
+			'label'         => __( 'Bildgrößen', 'wp-webp-konverter' ),
 			'input'         => 'html',
 			'html'          => $html,
 			'show_in_edit'  => true,
 			'show_in_modal' => true,
 		);
 		return $fields;
+	}
+
+	/** CSS/JS fuer das Feld "Bildgroessen" (Kopieren-Knopf); Texte per wp_localize_script. */
+	public function enqueue_sizes_assets( $hook = '' ) {
+		if ( is_string( $hook ) && '' !== $hook && ! in_array( $hook, array( 'upload.php', 'post.php', 'post-new.php' ), true ) ) { return; }
+		if ( ! current_user_can( 'upload_files' ) ) { return; }
+		$main = dirname( __DIR__ ) . '/wp-webp-konverter.php';
+		$ver  = Royals_WebP_Converter::VERSION . '.' . filemtime( dirname( __DIR__ ) . '/assets/sizes.js' );
+		wp_enqueue_style( 'royals-webp-sizes', plugins_url( 'assets/sizes.css', $main ), array(), $ver );
+		wp_enqueue_script( 'royals-webp-sizes', plugins_url( 'assets/sizes.js', $main ), array(), $ver, true );
+		wp_localize_script( 'royals-webp-sizes', 'royalsWebpSizes', array(
+			'copied' => __( 'kopiert ✓', 'wp-webp-konverter' ),
+			'copy'   => __( 'kopieren', 'wp-webp-konverter' ),
+			'prompt' => __( 'Adresse kopieren:', 'wp-webp-konverter' ),
+		) );
 	}
 
 	/* ------------------------------------------------------------------ Fehlende Groessen */
@@ -408,7 +494,7 @@ final class Royals_WebP_Uploads {
 		return array(
 			'id'     => $id,
 			'status' => $still ? 'error' : 'ok',
-			'msg'    => ( $done ? 'ergänzt: ' . implode( ', ', array_map( $fmt, $done ) ) : '' ) . ( $still ? ' – fehlt weiter: ' . implode( ', ', array_map( $fmt, $still ) ) : '' ),
+			'msg'    => ( $done ? __( 'ergänzt: ', 'wp-webp-konverter' ) . implode( ', ', array_map( $fmt, $done ) ) : '' ) . ( $still ? __( ' – fehlt weiter: ', 'wp-webp-konverter' ) . implode( ', ', array_map( $fmt, $still ) ) : '' ),
 		);
 	}
 

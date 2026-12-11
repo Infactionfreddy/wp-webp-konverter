@@ -18,3 +18,17 @@
 .rw-balken{height:8px;border-radius:99px;background:#dcdcde;overflow:hidden;margin:8px 0}
 .rw-balken i{display:block;height:100%;background:#00a32a}
 @media (max-width:782px){.rw-kacheln{grid-template-columns:1fr 1fr}.rw-karte{padding:14px}}
+.rw-max-760 { max-width: 760px; }
+.rw-normal { font-weight: normal; }
+.rw-progress { max-width: 760px; }
+.rw-progress[hidden], .rw-log[hidden] { display: none; }
+.rw-progress-track { height: 18px; overflow: hidden; border-radius: 3px; background: #e3e3e3; }
+.rw-progress-bar { width: 0; height: 100%; background: #e3001b; transition: width 160ms ease; }
+.rw-status { margin: 6px 0; }
+.rw-log { max-width: 760px; max-height: 320px; overflow: auto; padding: 10px; border: 1px solid #e3e3e3; background: #fff; }
+@media (max-width: 600px) {
+	.royals-webp .button { min-height: 44px; padding: 8px 14px; }
+	.rw-tabs a { min-height: 44px; display: inline-flex; align-items: center; }
+}
+.royals-webp td label { display: block; margin: 0 0 8px; line-height: 1.5; }
+.royals-webp td label input[type=checkbox] { margin-right: 6px; vertical-align: -3px; }

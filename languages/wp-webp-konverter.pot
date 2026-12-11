@@ -1,0 +1,1069 @@
+# Copyright (C) 2026 infactionfreddy
+# This file is distributed under the GPL-2.0-or-later.
+msgid ""
+msgstr ""
+"Project-Id-Version: WP WebP-Konverter 1.4.0\n"
+"Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/wt-wp\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"POT-Creation-Date: 2026-12-11T02:01:39+00:00\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"X-Generator: WP-CLI 2.12.0\n"
+"X-Domain: wp-webp-konverter\n"
+
+#. Plugin Name of the plugin
+#: wp-webp-konverter.php
+msgid "WP WebP-Konverter"
+msgstr ""
+
+#. Plugin URI of the plugin
+#: wp-webp-konverter.php
+msgid "https://github.com/Infactionfreddy/wp-webp-konverter"
+msgstr ""
+
+#. Description of the plugin
+#: wp-webp-konverter.php
+msgid "Wandelt Bilder in WebP um, verkleinert Videos, zieht fehlende Bildgrößen nach und findet Duplikate (Medien → Bilder optimieren)."
+msgstr ""
+
+#. Author of the plugin
+#: wp-webp-konverter.php
+msgid "infactionfreddy"
+msgstr ""
+
+#. Author URI of the plugin
+#: wp-webp-konverter.php
+msgid "https://github.com/Infactionfreddy"
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:308
+#: includes/class-royals-webp-videos.php:1043
+msgid "Datei fehlt"
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:315
+msgid "kein JPEG/PNG/GIF"
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:320
+msgid "bewegtes GIF – bleibt GIF"
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:328
+msgid "war bereits WebP, Mime-Typ korrigiert"
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:349
+msgid "WebP nicht kleiner – Original behalten"
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:371
+#: includes/class-royals-webp-converter.php:432
+msgid "Ungültiger Sicherungspfad"
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:378
+msgid "Original konnte nicht gesichert werden"
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:415
+#, php-format
+msgid "%s → %s, %d Verweise angepasst"
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:424
+msgid "kein Eintrag"
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:427
+msgid "mit einem anderen Bild zusammengeführt – zuerst unter Medien › Duplikate zurücknehmen"
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:438
+msgid "Sicherungspfad ungültig oder Zieldatei bereits vorhanden"
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:691
+#: includes/class-royals-webp-uploads.php:146
+msgid "Nicht genügend Arbeitsspeicher für dieses Bild."
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:705
+msgid "Palette-Bild konnte nicht gespeichert werden"
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:721
+msgid "WebP-Datei ist leer oder unlesbar"
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:752
+#: includes/class-royals-webp-duplicates.php:1116
+#: includes/class-royals-webp-videos.php:679
+#: includes/class-royals-webp-videos.php:684
+#: includes/class-royals-webp-videos.php:881
+msgid "Keine Berechtigung"
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:759
+msgid "Ein anderer Lauf ist bereits aktiv."
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:859
+#: includes/class-royals-webp-converter.php:873
+#: includes/class-royals-webp-converter.php:907
+msgid "Bilder optimieren"
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:860
+#: includes/class-royals-webp-converter.php:907
+#: includes/class-royals-webp-converter.php:949
+#: includes/class-royals-webp-videos.php:1107
+msgid "Videos"
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:863
+#: includes/class-royals-webp-duplicates.php:1102
+#: includes/class-royals-webp-duplicates.php:1179
+#: includes/class-royals-webp-duplicates.php:1261
+msgid "Bild-Duplikate"
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:910
+msgid "Die PHP-Bildbibliothek (GD/Imagick) kann kein WebP schreiben. Konvertierung nicht möglich."
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:913
+msgid "Einstellungen gespeichert."
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:919
+#: includes/class-royals-webp-converter.php:954
+msgid "Bilder als WebP"
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:920
+#: includes/class-royals-webp-converter.php:956
+msgid "Speicher (Original + Größen)"
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:921
+msgid "warten auf Umstellung"
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:922
+#: includes/class-royals-webp-converter.php:968
+msgid "Bilder mit fehlenden Größen"
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:926
+msgid "Neue Uploads"
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:927
+msgid "Jedes hochgeladene JPEG, PNG und unbewegte GIF wird sofort zu"
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:927
+msgid "WebP mit Qualität"
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:927
+msgid ", die lange Kante auf höchstens"
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:927
+msgid "px begrenzt und Handyfotos richtig gedreht. Original behalten, nur kleinere WebP verwenden und PNG verlustfrei konvertieren lassen sich unten einstellen. Bewegte GIFs und SVGs bleiben unverändert. In der Mediathek bleibt es"
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:927
+msgid "ein Eintrag"
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:927
+msgid "; diese Größen werden dazu angelegt und sind beim Einfügen unter „Größe“ bzw. im Bild-Block unter „Auflösung“ wählbar:"
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:928
+msgid "Bildgrößen, die erzeugt werden"
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:930
+msgid "Auswahl im Editor"
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:930
+msgid "Maße"
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:930
+msgid "Interner Name"
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:940
+#, php-format
+msgid "%d×%d (zugeschnitten)"
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:940
+#, php-format
+msgid "bis %d px"
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:944
+msgid "bis"
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:944
+msgid "full"
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:947
+msgid "Nicht mehr erzeugt:"
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:947
+msgid "(liegt zwischen „Breitbild“ und „Original“). Die Liste aller Größen eines Bildes steht in den Dateidetails unter „Bildgrößen“."
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:949
+msgid "Videos werden beim Hochladen im Browser verkleinert – Einstellungen und vorhandene Videos im Reiter"
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:953
+msgid "Analyse"
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:953
+msgid "(Stand"
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:953
+msgid "Uhr)"
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:953
+msgid "Neu analysieren"
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:956
+msgid "Typ"
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:956
+#: includes/class-royals-webp-converter.php:965
+msgid "Bilder"
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:961
+msgid "Gesamt"
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:965
+msgid "(JPEG/PNG/unbewegte GIFs,"
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:965
+msgid ") können nach WebP umgestellt werden."
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:967
+msgid "sind bereits umgestellt"
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:968
+msgid "Anhänge ohne Datei,"
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:970
+msgid "Testlauf mit den"
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:970
+msgid "größten Bildern bei Qualität"
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:970
+msgid "% kleiner"
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:971
+msgid "). Hochgerechnet auf alle Kandidaten etwa"
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:971
+msgid "Ersparnis."
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:976
+msgid "Die 15 größten Kandidaten"
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:987
+msgid "Einstellungen"
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:991
+#: includes/class-royals-webp-videos.php:1122
+msgid "Qualität"
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:991
+msgid "Gilt für neue Uploads, alle Bildgrößen und das Umstellen. 90 = Standard. 85 spart rund ein Viertel mehr, 95+ bringt kaum noch sichtbaren Gewinn."
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:992
+msgid "Nur wenn kleiner"
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:992
+msgid "Beim Umstellen des Bestands das Original behalten, wenn das WebP nicht kleiner wird"
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:993
+msgid "Uploads"
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:993
+msgid "Originale neuer Uploads in der Sicherung behalten"
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:993
+msgid "Upload nur ersetzen, wenn WebP kleiner ist"
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:993
+msgid "PNG mit Imagick verlustfrei als WebP speichern"
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:994
+msgid "Deinstallation"
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:994
+msgid "Sicherungen bei Deinstallation löschen"
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:995
+msgid "Bilder je Durchgang"
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:995
+msgid "Bei Zeitüberschreitungen kleiner stellen."
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:997
+msgid "Einstellungen speichern"
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:1002
+msgid "Bestand umstellen"
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:1003
+msgid "Original und alle Bildgrößen werden als WebP neu geschrieben, die Bild-Adressen in Beiträgen, Seiten, Metadaten und Optionen angepasst. Die Originale wandern nach"
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:1003
+#: includes/class-royals-webp-videos.php:1142
+msgid "uploads/"
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:1003
+msgid "und lassen sich jederzeit zurückholen. Bilder, die schon WebP sind, werden nicht erneut komprimiert."
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:1004
+msgid "Nginx-Hinweis:"
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:1004
+msgid "Nginx wertet .htaccess nicht aus. Sperre uploads/royals-webp-backup daher zusätzlich in der Serverkonfiguration."
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:1006
+#: includes/class-royals-webp-converter.php:1007
+#: includes/class-royals-webp-duplicates.php:1279
+#: includes/class-royals-webp-videos.php:1144
+msgid "Alle"
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:1006
+msgid "Bilder nach WebP umstellen"
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:1007
+msgid "wiederherstellen"
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:1012
+msgid "Fehlende Größen nachziehen"
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:1013
+msgid "Erzeugt bei älteren Bildern die Größen, die noch nie angelegt wurden oder deren Datei fehlt – aus dem vorhandenen Original, ohne die bestehenden Dateien anzufassen. Bilder, deren Original fehlt, werden übersprungen."
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:1014
+msgid "Bei"
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:1014
+msgid "Bildern Größen ergänzen"
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:1015
+#: includes/class-royals-webp-videos.php:1145
+msgid "Stopp"
+msgstr ""
+
+#: includes/class-royals-webp-converter.php:1016
+msgid "Fortschritt"
+msgstr ""
+
+#: includes/class-royals-webp-duplicates.php:750
+msgid "ungültige Auswahl"
+msgstr ""
+
+#: includes/class-royals-webp-duplicates.php:754
+msgid "bereits zusammengeführt"
+msgstr ""
+
+#: includes/class-royals-webp-duplicates.php:758
+msgid "die Kopie ist selbst Ziel einer Zusammenführung – zuerst dort zurücknehmen"
+msgstr ""
+
+#: includes/class-royals-webp-duplicates.php:768
+msgid "Datei des behaltenen Eintrags fehlt"
+msgstr ""
+
+#: includes/class-royals-webp-duplicates.php:840
+#, php-format
+msgid "→ #%d, %d Adressen und %d ID-Verweise umgestellt, %d Dateien gesichert"
+msgstr ""
+
+#: includes/class-royals-webp-duplicates.php:874
+msgid "kein Protokoll"
+msgstr ""
+
+#: includes/class-royals-webp-duplicates.php:946
+#, php-format
+msgid "zurückgenommen, %d Stellen wiederhergestellt"
+msgstr ""
+
+#: includes/class-royals-webp-duplicates.php:946
+#, php-format
+msgid ", %d seitdem bearbeitete Stellen zeigen weiter auf #%d"
+msgstr ""
+
+#: includes/class-royals-webp-duplicates.php:946
+#, php-format
+msgid ", %d Dateien fehlen in der Sicherung"
+msgstr ""
+
+#: includes/class-royals-webp-duplicates.php:1092
+#, php-format
+msgid "Dieser Eintrag ist mit <a href=\"%s\">#%d</a> zusammengeführt und zeigt dessen Datei. <a href=\"%s\">Zurücknehmen</a>"
+msgstr ""
+
+#: includes/class-royals-webp-duplicates.php:1097
+#, php-format
+msgid "%d zusammengeführte Kopie(n) zeigen auf dieses Bild. Löschen ist gesperrt, bis sie <a href=\"%s\">zurückgenommen</a> sind."
+msgstr ""
+
+#: includes/class-royals-webp-duplicates.php:1192
+#: includes/class-royals-webp-videos.php:1128
+msgid "behalten"
+msgstr ""
+
+#. translators: %d: Anzahl
+#: includes/class-royals-webp-duplicates.php:1196
+#, php-format
+msgid "%d× verwendet"
+msgstr ""
+
+#. translators: %d: Anzahl
+#: includes/class-royals-webp-duplicates.php:1196
+msgid "keine Verwendung gefunden"
+msgstr ""
+
+#: includes/class-royals-webp-duplicates.php:1214
+msgid "Fehler:"
+msgstr ""
+
+#: includes/class-royals-webp-duplicates.php:1215
+msgid "unbekannt"
+msgstr ""
+
+#. translators: 1: Anzahl geprüft, 2: Gesamtzahl
+#: includes/class-royals-webp-duplicates.php:1217
+#, php-format
+msgid "Prüfe Bilder … %1$d von %2$d"
+msgstr ""
+
+#. translators: %d: Anzahl Gruppen
+#: includes/class-royals-webp-duplicates.php:1219
+#, php-format
+msgid "Fertig: %d Gruppen."
+msgstr ""
+
+#: includes/class-royals-webp-duplicates.php:1220
+msgid "Netzwerkfehler:"
+msgstr ""
+
+#: includes/class-royals-webp-duplicates.php:1221
+msgid "als „kein Duplikat“ gemerkt"
+msgstr ""
+
+#: includes/class-royals-webp-duplicates.php:1222
+msgid "Bitte zuerst Gruppen ankreuzen."
+msgstr ""
+
+#. translators: %d: Anzahl Gruppen
+#: includes/class-royals-webp-duplicates.php:1224
+#, php-format
+msgid "%d Gruppe(n) zusammenführen? Verwendungen der Kopien werden auf das behaltene Bild umgestellt (zurücknehmbar)."
+msgstr ""
+
+#. translators: %d: Anzahl Gruppen
+#: includes/class-royals-webp-duplicates.php:1226
+#, php-format
+msgid "Fertig – %d Gruppen zusammengeführt."
+msgstr ""
+
+#. translators: %d: laufende Nummer
+#: includes/class-royals-webp-duplicates.php:1228
+#, php-format
+msgid "Führe zusammen … %d"
+msgstr ""
+
+#: includes/class-royals-webp-duplicates.php:1229
+msgid "Alle Zusammenführungen zurücknehmen?"
+msgstr ""
+
+#. translators: %d: Anzahl offen
+#: includes/class-royals-webp-duplicates.php:1231
+#, php-format
+msgid "noch %d …"
+msgstr ""
+
+#: includes/class-royals-webp-duplicates.php:1232
+msgid "Fertig."
+msgstr ""
+
+#: includes/class-royals-webp-duplicates.php:1263
+msgid "Findet Bilder, die mehrfach hochgeladen wurden –"
+msgstr ""
+
+#: includes/class-royals-webp-duplicates.php:1263
+#: includes/class-royals-webp-duplicates.php:1301
+msgid "identisch"
+msgstr ""
+
+#: includes/class-royals-webp-duplicates.php:1263
+msgid "(gleiche Datei) oder"
+msgstr ""
+
+#: includes/class-royals-webp-duplicates.php:1263
+#: includes/class-royals-webp-duplicates.php:1301
+msgid "ähnlich"
+msgstr ""
+
+#: includes/class-royals-webp-duplicates.php:1263
+msgid "(gleiches Motiv und Seitenverhältnis, andere Pixelgröße). Beim Zusammenführen zeigen alle Verwendungen der Kopien auf den behaltenen Eintrag, die Kopien verschwinden aus der Mediathek, ihre Dateien kommen in die Sicherung. Jede Zusammenführung lässt sich unten zurücknehmen."
+msgstr ""
+
+#: includes/class-royals-webp-duplicates.php:1266
+msgid "Duplikate suchen"
+msgstr ""
+
+#: includes/class-royals-webp-duplicates.php:1266
+msgid "Suche aktualisieren"
+msgstr ""
+
+#: includes/class-royals-webp-duplicates.php:1269
+msgid "Stand"
+msgstr ""
+
+#: includes/class-royals-webp-duplicates.php:1269
+msgid "Bilder geprüft"
+msgstr ""
+
+#: includes/class-royals-webp-duplicates.php:1269
+#, php-format
+msgid " · %d neue/geänderte Bilder noch nicht geprüft"
+msgstr ""
+
+#: includes/class-royals-webp-duplicates.php:1271
+msgid "Bilder werden geprüft (dauert je nach Server 1–3 Minuten)."
+msgstr ""
+
+#: includes/class-royals-webp-duplicates.php:1280
+msgid "Identisch"
+msgstr ""
+
+#: includes/class-royals-webp-duplicates.php:1281
+msgid "Ähnlich"
+msgstr ""
+
+#: includes/class-royals-webp-duplicates.php:1284
+msgid "Gruppen mit"
+msgstr ""
+
+#: includes/class-royals-webp-duplicates.php:1284
+msgid "überzähligen Einträgen. Vorgeschlagen wird jeweils das größte Bild (bei Gleichstand das meistverwendete). Identische Gruppen sind vorausgewählt, ähnliche bitte prüfen und ankreuzen."
+msgstr ""
+
+#: includes/class-royals-webp-duplicates.php:1288
+msgid "alle auf dieser Seite auswählen"
+msgstr ""
+
+#: includes/class-royals-webp-duplicates.php:1289
+msgid "Ausgewählte zusammenführen"
+msgstr ""
+
+#: includes/class-royals-webp-duplicates.php:1300
+msgid "zusammenführen"
+msgstr ""
+
+#: includes/class-royals-webp-duplicates.php:1302
+msgid "Einträge"
+msgstr ""
+
+#: includes/class-royals-webp-duplicates.php:1303
+msgid "kein Duplikat"
+msgstr ""
+
+#: includes/class-royals-webp-duplicates.php:1318
+msgid "Seite:"
+msgstr ""
+
+#: includes/class-royals-webp-duplicates.php:1326
+msgid "Keine Duplikate gefunden."
+msgstr ""
+
+#: includes/class-royals-webp-duplicates.php:1330
+msgid "Zusammengeführt ("
+msgstr ""
+
+#: includes/class-royals-webp-duplicates.php:1332
+msgid "Alle zurücknehmen"
+msgstr ""
+
+#: includes/class-royals-webp-duplicates.php:1334
+msgid "Kopie"
+msgstr ""
+
+#: includes/class-royals-webp-duplicates.php:1334
+msgid "zeigt auf"
+msgstr ""
+
+#: includes/class-royals-webp-duplicates.php:1334
+msgid "wann"
+msgstr ""
+
+#: includes/class-royals-webp-duplicates.php:1342
+msgid "zurücknehmen"
+msgstr ""
+
+#: includes/class-royals-webp-duplicates.php:1348
+msgid "Noch nichts zusammengeführt."
+msgstr ""
+
+#: includes/class-royals-webp-uploads.php:149
+msgid "Imagick für verlustfreies WebP ist nicht verfügbar."
+msgstr ""
+
+#: includes/class-royals-webp-uploads.php:163
+msgid "Imagick konnte kein verlustfreies WebP erzeugen."
+msgstr ""
+
+#: includes/class-royals-webp-uploads.php:165
+msgid "Imagick konnte kein gültiges WebP erzeugen."
+msgstr ""
+
+#: includes/class-royals-webp-uploads.php:170
+msgid "WebP konnte nicht gespeichert werden"
+msgstr ""
+
+#: includes/class-royals-webp-uploads.php:302
+msgid "Groß"
+msgstr ""
+
+#: includes/class-royals-webp-uploads.php:303
+msgid "Sehr groß"
+msgstr ""
+
+#: includes/class-royals-webp-uploads.php:398
+msgid "öffnen"
+msgstr ""
+
+#: includes/class-royals-webp-uploads.php:399
+#: includes/class-royals-webp-uploads.php:425
+msgid "kopieren"
+msgstr ""
+
+#: includes/class-royals-webp-uploads.php:402
+#, php-format
+msgid "%d Größen anzeigen"
+msgstr ""
+
+#: includes/class-royals-webp-uploads.php:406
+msgid "Bildgrößen"
+msgstr ""
+
+#: includes/class-royals-webp-uploads.php:424
+msgid "kopiert ✓"
+msgstr ""
+
+#: includes/class-royals-webp-uploads.php:426
+msgid "Adresse kopieren:"
+msgstr ""
+
+#: includes/class-royals-webp-uploads.php:497
+msgid "ergänzt: "
+msgstr ""
+
+#: includes/class-royals-webp-uploads.php:497
+msgid " – fehlt weiter: "
+msgstr ""
+
+#: includes/class-royals-webp-videos.php:46
+msgid "Klein"
+msgstr ""
+
+#: includes/class-royals-webp-videos.php:47
+msgid "Ausgewogen"
+msgstr ""
+
+#: includes/class-royals-webp-videos.php:48
+msgid "Hoch"
+msgstr ""
+
+#: includes/class-royals-webp-videos.php:49
+msgid "Sehr hoch"
+msgstr ""
+
+#: includes/class-royals-webp-videos.php:256
+#: includes/class-royals-webp-videos.php:433
+#: includes/class-royals-webp-videos.php:586
+msgid "Kein Video-Anhang."
+msgstr ""
+
+#: includes/class-royals-webp-videos.php:259
+msgid "Die übertragene Datei ist kein MP4-Video."
+msgstr ""
+
+#: includes/class-royals-webp-videos.php:264
+#: includes/class-royals-webp-videos.php:386
+#: includes/class-royals-webp-videos.php:600
+msgid "Ungültiger Upload-Pfad."
+msgstr ""
+
+#: includes/class-royals-webp-videos.php:270
+#: includes/class-royals-webp-videos.php:597
+msgid "Die Videodatei fehlt auf dem Server."
+msgstr ""
+
+#: includes/class-royals-webp-videos.php:280
+msgid "Ungültiger Sicherungspfad."
+msgstr ""
+
+#: includes/class-royals-webp-videos.php:288
+msgid "Das Original konnte nicht gesichert werden."
+msgstr ""
+
+#: includes/class-royals-webp-videos.php:293
+msgid "Ungültiger Originalpfad in der Sicherung."
+msgstr ""
+
+#: includes/class-royals-webp-videos.php:296
+msgid "Die Sicherung des Originals fehlt – erneutes Verkleinern abgebrochen."
+msgstr ""
+
+#: includes/class-royals-webp-videos.php:304
+msgid "Ungültiger Zielpfad."
+msgstr ""
+
+#: includes/class-royals-webp-videos.php:313
+msgid "Die neue Datei konnte nicht gespeichert werden."
+msgstr ""
+
+#: includes/class-royals-webp-videos.php:374
+msgid "Keine Sicherung vorhanden – beim Hochladen verkleinerte Videos haben kein Original auf dem Server."
+msgstr ""
+
+#: includes/class-royals-webp-videos.php:379
+msgid "Die Sicherung fehlt: "
+msgstr ""
+
+#: includes/class-royals-webp-videos.php:394
+msgid "Das Original konnte nicht zurückgelegt werden."
+msgstr ""
+
+#: includes/class-royals-webp-videos.php:420
+msgid "Original wiederhergestellt: "
+msgstr ""
+
+#: includes/class-royals-webp-videos.php:523
+msgid "kein gültiges Bild"
+msgstr ""
+
+#: includes/class-royals-webp-videos.php:589
+msgid "Unbekannte Fassung."
+msgstr ""
+
+#: includes/class-royals-webp-videos.php:592
+msgid "Die Fassung ist kein MP4-Video."
+msgstr ""
+
+#: includes/class-royals-webp-videos.php:606
+msgid "Die Fassung konnte nicht gespeichert werden."
+msgstr ""
+
+#. translators: 1: Name, 2: Größe
+#: includes/class-royals-webp-videos.php:620
+#, php-format
+msgid "%s gespeichert (%s)"
+msgstr ""
+
+#: includes/class-royals-webp-videos.php:689
+#: includes/class-royals-webp-videos.php:884
+msgid "Sitzung abgelaufen – bitte die Seite neu laden."
+msgstr ""
+
+#: includes/class-royals-webp-videos.php:740
+#, php-format
+msgid "Datei nicht angekommen (höchstens %s je Upload)."
+msgstr ""
+
+#: includes/class-royals-webp-videos.php:760
+#: includes/class-royals-webp-videos.php:901
+msgid "Stück nicht angekommen."
+msgstr ""
+
+#: includes/class-royals-webp-videos.php:779
+msgid "Fassung nicht angekommen."
+msgstr ""
+
+#: includes/class-royals-webp-videos.php:834
+#: includes/class-royals-webp-videos.php:898
+msgid "Ungültiges Stück."
+msgstr ""
+
+#. translators: %d: Stücknummer
+#: includes/class-royals-webp-videos.php:840
+#, php-format
+msgid "Stück %d passt nicht an das vorige – Upload bitte neu starten."
+msgstr ""
+
+#: includes/class-royals-webp-videos.php:846
+#, php-format
+msgid "Das Video ist größer als %s."
+msgstr ""
+
+#: includes/class-royals-webp-videos.php:851
+msgid "Teildatei nicht beschreibbar."
+msgstr ""
+
+#: includes/class-royals-webp-videos.php:888
+msgid "Keine Berechtigung für diesen Beitrag"
+msgstr ""
+
+#: includes/class-royals-webp-videos.php:893
+msgid "In Stücken lassen sich nur Videos hochladen."
+msgstr ""
+
+#: includes/class-royals-webp-videos.php:951
+msgid "Anhang nicht lesbar"
+msgstr ""
+
+#: includes/class-royals-webp-videos.php:955
+#, php-format
+msgid "„%s“ konnte nicht hochgeladen werden."
+msgstr ""
+
+#. translators: %d: Prozent
+#: includes/class-royals-webp-videos.php:1039
+#, php-format
+msgid "verkleinert −%d %%"
+msgstr ""
+
+#. translators: %d: Prozent
+#: includes/class-royals-webp-videos.php:1040
+msgid "zu groß"
+msgstr ""
+
+#. translators: %d: Prozent
+#: includes/class-royals-webp-videos.php:1040
+msgid "kein MP4"
+msgstr ""
+
+#: includes/class-royals-webp-videos.php:1042
+msgid "Format nicht umwandelbar"
+msgstr ""
+
+#: includes/class-royals-webp-videos.php:1046
+#, php-format
+msgid "beim Upload verkleinert −%d %%"
+msgstr ""
+
+#: includes/class-royals-webp-videos.php:1063
+msgid "Neu verkleinern"
+msgstr ""
+
+#: includes/class-royals-webp-videos.php:1067
+msgid "Original wiederherstellen"
+msgstr ""
+
+#: includes/class-royals-webp-videos.php:1109
+msgid "Jedes Video, das in der Mediathek, im Medien-Dialog oder im Customizer hochgeladen wird, verkleinert"
+msgstr ""
+
+#: includes/class-royals-webp-videos.php:1109
+msgid "dein Browser vor dem Upload"
+msgstr ""
+
+#: includes/class-royals-webp-videos.php:1109
+msgid "zu einer MP4 (H.264 + AAC), die sofort startet und überall läuft – auch auf älteren iPhones. Ein Fenster unten rechts zeigt Fortschritt und Ersparnis. Schon kleine MP4 gehen unverändert durch. Aus jedem Video wird ein"
+msgstr ""
+
+#: includes/class-royals-webp-videos.php:1109
+msgid "Standbild"
+msgstr ""
+
+#: includes/class-royals-webp-videos.php:1109
+msgid ": Es erscheint als Vorschau in der Mediathek und im Hero, solange das Video lädt."
+msgstr ""
+
+#: includes/class-royals-webp-videos.php:1115
+msgid "Höchstens"
+msgstr ""
+
+#: includes/class-royals-webp-videos.php:1117
+msgid "1080p (Full HD)"
+msgstr ""
+
+#: includes/class-royals-webp-videos.php:1121
+msgid "Kurze Seite des Videos, gilt auch für Hochkant-Videos vom Handy. Für den Hero reicht 1080p."
+msgstr ""
+
+#: includes/class-royals-webp-videos.php:1124
+msgid "Mbit/s bei 1080p)"
+msgstr ""
+
+#: includes/class-royals-webp-videos.php:1126
+msgid "„Ausgewogen“ macht aus einem 22-Sekunden-Video in Full HD etwa"
+msgstr ""
+
+#: includes/class-royals-webp-videos.php:1127
+msgid "Ton"
+msgstr ""
+
+#: includes/class-royals-webp-videos.php:1129
+msgid "entfernen"
+msgstr ""
+
+#: includes/class-royals-webp-videos.php:1130
+msgid "Im Hero laufen Videos immer stumm; ohne Ton wird die Datei etwas kleiner."
+msgstr ""
+
+#: includes/class-royals-webp-videos.php:1131
+msgid "Beim Hochladen"
+msgstr ""
+
+#: includes/class-royals-webp-videos.php:1131
+msgid "Videos automatisch verkleinern"
+msgstr ""
+
+#: includes/class-royals-webp-videos.php:1132
+msgid "Fassungen für den Hero"
+msgstr ""
+
+#: includes/class-royals-webp-videos.php:1132
+msgid "Zusätzlich eine Handy-Fassung (720p) und eine AV1-Fassung erzeugen"
+msgstr ""
+
+#: includes/class-royals-webp-videos.php:1133
+msgid "Der Hero nimmt automatisch die passende Datei: AV1 für Browser, die es können (rund 40 % kleiner bei gleicher Qualität), die Handy-Fassung auf kleinen Bildschirmen, im Mobilfunk und bei langsamer Verbindung, sonst die normale MP4. Im Fenster je Video abwählbar."
+msgstr ""
+
+#: includes/class-royals-webp-videos.php:1135
+msgid "Video-Einstellungen speichern"
+msgstr ""
+
+#: includes/class-royals-webp-videos.php:1138
+msgid "Vorhandene Videos ("
+msgstr ""
+
+#: includes/class-royals-webp-videos.php:1140
+msgid "Noch keine Videos in der Mediathek."
+msgstr ""
+
+#: includes/class-royals-webp-videos.php:1142
+msgid "„Verkleinern“ lädt das Video in deinen Browser, verkleinert es dort und ersetzt die Datei. ID und Adresse bleiben, aus .mov oder .webm wird .mp4 und alle Verweise werden angepasst. Das Original wandert nach"
+msgstr ""
+
+#: includes/class-royals-webp-videos.php:1142
+msgid "und lässt sich zurückholen. Den Tab dabei offen lassen."
+msgstr ""
+
+#: includes/class-royals-webp-videos.php:1144
+msgid "zu großen Videos verkleinern"
+msgstr ""
+
+#: includes/class-royals-webp-videos.php:1148
+msgid "Vorschau"
+msgstr ""
+
+#: includes/class-royals-webp-videos.php:1148
+#: includes/class-royals-webp-videos.php:1202
+msgid "Video"
+msgstr ""
+
+#: includes/class-royals-webp-videos.php:1148
+msgid "Auflösung"
+msgstr ""
+
+#: includes/class-royals-webp-videos.php:1148
+msgid "Länge"
+msgstr ""
+
+#: includes/class-royals-webp-videos.php:1148
+msgid "Größe"
+msgstr ""
+
+#: includes/class-royals-webp-videos.php:1148
+msgid "Datenrate"
+msgstr ""
+
+#: includes/class-royals-webp-videos.php:1148
+msgid "Status"
+msgstr ""
+
+#: includes/class-royals-webp-videos.php:1148
+msgid "Aktion"
+msgstr ""
+
+#: includes/class-royals-webp-videos.php:1178
+#, php-format
+msgid "Vorher %1$s (%2$s), verkleinert am %3$s. %4$s"
+msgstr ""
+
+#: includes/class-royals-webp-videos.php:1182
+msgid "Original gesichert."
+msgstr ""
+
+#: includes/class-royals-webp-videos.php:1182
+msgid "Original nicht auf dem Server (beim Upload verkleinert)."
+msgstr ""
+
+#: includes/class-royals-webp-videos.php:1191
+msgid "Weitere Fassungen für den Hero:"
+msgstr ""
+
+#: includes/uebernahme.php:72
+msgid "Alte Plugin-Kopie bitte per FTP oder Git entfernen – NICHT über „Löschen“ in WordPress, das löscht die Einstellungen des neuen Plugins: "
+msgstr ""

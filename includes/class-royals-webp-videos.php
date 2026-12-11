@@ -40,12 +40,15 @@ final class Royals_WebP_Videos {
 		'max'      => 8.0,
 	);
 
-	const QUALITY_LABELS = array(
-		'small'    => 'Klein',
-		'balanced' => 'Ausgewogen',
-		'high'     => 'Hoch',
-		'max'      => 'Sehr hoch',
-	);
+	/** Anzeigenamen der Qualitaetsstufen (uebersetzbar, daher keine Konstante). */
+	public static function quality_labels() {
+		return array(
+			'small'    => __( 'Klein', 'wp-webp-konverter' ),
+			'balanced' => __( 'Ausgewogen', 'wp-webp-konverter' ),
+			'high'     => __( 'Hoch', 'wp-webp-konverter' ),
+			'max'      => __( 'Sehr hoch', 'wp-webp-konverter' ),
+		);
+	}
 
 	const AUDIO_BPS = 128000;
 
@@ -182,7 +185,7 @@ final class Royals_WebP_Videos {
 		$id    = (int) $id;
 		$up    = wp_get_upload_dir();
 		$rel   = (string) get_post_meta( $id, '_wp_attached_file', true );
-		$path  = $rel ? $up['basedir'] . '/' . $rel : '';
+		$path  = $rel ? Royals_WebP_Converter::upload_path( $rel ) : '';
 		$exist = $path && file_exists( $path );
 		$bytes = $exist ? (int) filesize( $path ) : 0;
 		$meta  = wp_get_attachment_metadata( $id );
@@ -196,7 +199,8 @@ final class Royals_WebP_Videos {
 		$v     = is_array( $v ) ? $v : array();
 		$tg    = $w && $h ? $this->target( $w, $h, ! empty( $meta['audio'] ) || empty( $meta ) ) : null;
 
-		$backup = ! empty( $v['backup'] ) && file_exists( $up['basedir'] . '/' . $v['backup'] );
+		$backup_path = ! empty( $v['backup'] ) ? Royals_WebP_Converter::upload_path( $v['backup'] ) : '';
+		$backup = $backup_path && file_exists( $backup_path );
 		if ( ! $exist ) {
 			$status = 'missing';
 		} elseif ( ! empty( $v['time'] ) && empty( $v['unchanged'] ) ) {
@@ -246,22 +250,24 @@ final class Royals_WebP_Videos {
 	 * @return array|WP_Error { status, msg, info }
 	 */
 	public function replace( $id, $src, $poster = '', array $stats = array() ) {
+		Royals_WebP_Converter::instance()->protect_backup_dir( true );
 		$id = (int) $id;
 		if ( 'attachment' !== get_post_type( $id ) || 0 !== strpos( (string) get_post_mime_type( $id ), 'video/' ) ) {
-			return new WP_Error( 'royals_video', 'Kein Video-Anhang.' );
+			return new WP_Error( 'royals_video', __( 'Kein Video-Anhang.', 'wp-webp-konverter' ) );
 		}
 		if ( ! self::is_mp4( $src ) ) {
-			return new WP_Error( 'royals_video', 'Die übertragene Datei ist kein MP4-Video.' );
+			return new WP_Error( 'royals_video', __( 'Die übertragene Datei ist kein MP4-Video.', 'wp-webp-konverter' ) );
 		}
 		$up   = wp_get_upload_dir();
 		$rel  = (string) get_post_meta( $id, '_wp_attached_file', true );
-		$path = $up['basedir'] . '/' . $rel;
+		$path = Royals_WebP_Converter::upload_path( $rel );
+		if ( ! $path ) { return new WP_Error( 'royals_video', __( 'Ungültiger Upload-Pfad.', 'wp-webp-konverter' ) ); }
 		$v    = get_post_meta( $id, self::META, true );
 		$v    = is_array( $v ) ? $v : array();
 
 		if ( empty( $v['backup'] ) ) {
 			if ( ! $rel || ! file_exists( $path ) ) {
-				return new WP_Error( 'royals_video', 'Die Videodatei fehlt auf dem Server.' );
+				return new WP_Error( 'royals_video', __( 'Die Videodatei fehlt auf dem Server.', 'wp-webp-konverter' ) );
 			}
 			$orig       = array(
 				'file'  => $rel,
@@ -270,7 +276,8 @@ final class Royals_WebP_Videos {
 				'meta'  => wp_get_attachment_metadata( $id ),
 			);
 			$backup_rel = Royals_WebP_Converter::BACKUP_DIR . '/' . self::BACKUP_SUB . '/' . $rel;
-			$backup     = $up['basedir'] . '/' . $backup_rel;
+			$backup     = Royals_WebP_Converter::upload_path( $backup_rel );
+			if ( ! $backup ) { return new WP_Error( 'royals_video', __( 'Ungültiger Sicherungspfad.', 'wp-webp-konverter' ) ); }
 			wp_mkdir_p( dirname( $backup ) );
 			if ( file_exists( $backup ) ) {
 				// Reste eines abgebrochenen Laufs: nicht ueberschreiben, eigenen Namen waehlen.
@@ -278,29 +285,32 @@ final class Royals_WebP_Videos {
 				$backup_rel = ltrim( str_replace( $up['basedir'], '', $backup ), '/' );
 			}
 			if ( ! @rename( $path, $backup ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors
-				return new WP_Error( 'royals_video', 'Das Original konnte nicht gesichert werden.' );
+				return new WP_Error( 'royals_video', __( 'Das Original konnte nicht gesichert werden.', 'wp-webp-konverter' ) );
 			}
 		} else {
 			$orig       = (array) $v['orig'];
 			$backup_rel = (string) $v['backup'];
-			if ( ! file_exists( $up['basedir'] . '/' . $backup_rel ) ) {
-				return new WP_Error( 'royals_video', 'Die Sicherung des Originals fehlt – erneutes Verkleinern abgebrochen.' );
+			if ( empty( $orig['file'] ) || ! Royals_WebP_Converter::upload_path( $orig['file'] ) ) { return new WP_Error( 'royals_video', __( 'Ungültiger Originalpfad in der Sicherung.', 'wp-webp-konverter' ) ); }
+			$backup = Royals_WebP_Converter::upload_path( $backup_rel );
+			if ( ! $backup || ! file_exists( $backup ) ) {
+				return new WP_Error( 'royals_video', __( 'Die Sicherung des Originals fehlt – erneutes Verkleinern abgebrochen.', 'wp-webp-konverter' ) );
 			}
 		}
 
 		// Ziel: Name des Originals mit .mp4 (bei .mp4 dieselbe Datei).
 		$new_rel = preg_replace( '/\.[a-z0-9]+$/i', '.mp4', $orig['file'] );
 		$new_rel = $new_rel === $orig['file'] && ! preg_match( '/\.mp4$/i', $new_rel ) ? $orig['file'] . '.mp4' : $new_rel;
-		$target  = $up['basedir'] . '/' . $new_rel;
+		$target  = Royals_WebP_Converter::upload_path( $new_rel );
+		if ( ! $target ) { return new WP_Error( 'royals_video', __( 'Ungültiger Zielpfad.', 'wp-webp-konverter' ) ); }
 		if ( $new_rel !== $rel && file_exists( $target ) ) {
 			$target  = dirname( $target ) . '/' . wp_unique_filename( dirname( $target ), wp_basename( $target ) );
 			$new_rel = ltrim( str_replace( $up['basedir'], '', $target ), '/' );
 		}
 		if ( ! @copy( $src, $target ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors
 			if ( empty( $v['backup'] ) ) {
-				@rename( $up['basedir'] . '/' . $backup_rel, $path ); // phpcs:ignore WordPress.PHP.NoSilencedErrors
+				@rename( Royals_WebP_Converter::upload_path( $backup_rel ), $path ); // phpcs:ignore WordPress.PHP.NoSilencedErrors
 			}
-			return new WP_Error( 'royals_video', 'Die neue Datei konnte nicht gespeichert werden.' );
+			return new WP_Error( 'royals_video', __( 'Die neue Datei konnte nicht gespeichert werden.', 'wp-webp-konverter' ) );
 		}
 		// Frueher verkleinerte Datei unter anderem Namen entfernen (das Original liegt in der Sicherung).
 		if ( $rel !== $new_rel && ! empty( $v['backup'] ) && file_exists( $path ) ) {
@@ -357,21 +367,23 @@ final class Royals_WebP_Videos {
 	 * @return array|WP_Error
 	 */
 	public function restore( $id ) {
+		Royals_WebP_Converter::instance()->protect_backup_dir( true );
 		$id = (int) $id;
 		$v  = get_post_meta( $id, self::META, true );
 		if ( ! is_array( $v ) || empty( $v['backup'] ) ) {
-			return new WP_Error( 'royals_video', 'Keine Sicherung vorhanden – beim Hochladen verkleinerte Videos haben kein Original auf dem Server.' );
+			return new WP_Error( 'royals_video', __( 'Keine Sicherung vorhanden – beim Hochladen verkleinerte Videos haben kein Original auf dem Server.', 'wp-webp-konverter' ) );
 		}
 		$up     = wp_get_upload_dir();
-		$backup = $up['basedir'] . '/' . $v['backup'];
+		$backup = Royals_WebP_Converter::upload_path( $v['backup'] );
 		if ( ! file_exists( $backup ) ) {
-			return new WP_Error( 'royals_video', 'Die Sicherung fehlt: ' . $v['backup'] );
+			return new WP_Error( 'royals_video', __( 'Die Sicherung fehlt: ', 'wp-webp-konverter' ) . $v['backup'] );
 		}
 		$orig     = (array) $v['orig'];
 		$orig_rel = (string) $orig['file'];
 		$rel      = (string) get_post_meta( $id, '_wp_attached_file', true );
-		$cur      = $up['basedir'] . '/' . $rel;
-		$dest     = $up['basedir'] . '/' . $orig_rel;
+		$cur      = Royals_WebP_Converter::upload_path( $rel );
+		$dest     = Royals_WebP_Converter::upload_path( $orig_rel );
+		if ( ! $dest || ( $rel && ! $cur ) ) { return new WP_Error( 'royals_video', __( 'Ungültiger Upload-Pfad.', 'wp-webp-konverter' ) ); }
 		if ( $dest !== $cur && file_exists( $dest ) ) {
 			// Der alte Name (z. B. a.mov) ist inzwischen von einem anderen Upload belegt: nicht ueberschreiben.
 			$dest     = dirname( $dest ) . '/' . wp_unique_filename( dirname( $dest ), wp_basename( $dest ) );
@@ -379,7 +391,7 @@ final class Royals_WebP_Videos {
 		}
 		wp_mkdir_p( dirname( $dest ) );
 		if ( ! @rename( $backup, $dest ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors
-			return new WP_Error( 'royals_video', 'Das Original konnte nicht zurückgelegt werden.' );
+			return new WP_Error( 'royals_video', __( 'Das Original konnte nicht zurückgelegt werden.', 'wp-webp-konverter' ) );
 		}
 		// Verkleinerte Datei erst entfernen, wenn das Original sicher zurueck ist.
 		if ( $rel && $cur !== $dest && file_exists( $cur ) ) {
@@ -405,7 +417,7 @@ final class Royals_WebP_Videos {
 		clean_post_cache( $id );
 		return array(
 			'status' => 'ok',
-			'msg'    => 'Original wiederhergestellt: ' . wp_basename( $orig_rel ),
+			'msg'    => __( 'Original wiederhergestellt: ', 'wp-webp-konverter' ) . wp_basename( $orig_rel ),
 			'info'   => $this->info( $id ),
 		);
 	}
@@ -418,7 +430,7 @@ final class Royals_WebP_Videos {
 	public function attach( $id, $poster = '', array $stats = array() ) {
 		$id = (int) $id;
 		if ( 'attachment' !== get_post_type( $id ) || 0 !== strpos( (string) get_post_mime_type( $id ), 'video/' ) ) {
-			return new WP_Error( 'royals_video', 'Kein Video-Anhang.' );
+			return new WP_Error( 'royals_video', __( 'Kein Video-Anhang.', 'wp-webp-konverter' ) );
 		}
 		$note = '';
 		if ( $poster ) {
@@ -445,7 +457,7 @@ final class Royals_WebP_Videos {
 					),
 					'backup'    => '',
 					'file'      => $rel,
-					'bytes'     => $rel && file_exists( $up['basedir'] . '/' . $rel ) ? (int) filesize( $up['basedir'] . '/' . $rel ) : 0,
+					'bytes'     => $rel && Royals_WebP_Converter::upload_path( $rel ) && file_exists( Royals_WebP_Converter::upload_path( $rel ) ) ? (int) filesize( Royals_WebP_Converter::upload_path( $rel ) ) : 0,
 					'time'      => time(),
 					'unchanged' => $stats['unchanged'] ? 1 : 0,
 					'settings'  => $this->settings(),
@@ -508,7 +520,7 @@ final class Royals_WebP_Videos {
 			'image/png'  => 'png',
 		);
 		if ( ! isset( $ext[ $mime ] ) ) {
-			return new WP_Error( 'royals_video', 'kein gültiges Bild' );
+			return new WP_Error( 'royals_video', __( 'kein gültiges Bild', 'wp-webp-konverter' ) );
 		}
 		require_once ABSPATH . 'wp-admin/includes/file.php';
 		require_once ABSPATH . 'wp-admin/includes/media.php';
@@ -550,7 +562,8 @@ final class Royals_WebP_Videos {
 		$v = get_post_meta( $id, self::META, true );
 		if ( is_array( $v ) && ! empty( $v['backup'] ) ) {
 			$up = wp_get_upload_dir();
-			wp_delete_file( $up['basedir'] . '/' . $v['backup'] );
+			$backup = Royals_WebP_Converter::upload_path( $v['backup'] );
+			if ( $backup ) { wp_delete_file( $backup ); }
 		}
 		$thumb = (int) get_post_thumbnail_id( $id );
 		if ( $thumb && (int) get_post_meta( $thumb, self::META_POSTER, true ) === (int) $id ) {
@@ -570,29 +583,32 @@ final class Royals_WebP_Videos {
 	public function set_extra( $id, $key, $src, array $info = array() ) {
 		$id = (int) $id;
 		if ( 'attachment' !== get_post_type( $id ) || 0 !== strpos( (string) get_post_mime_type( $id ), 'video/' ) ) {
-			return new WP_Error( 'royals_video', 'Kein Video-Anhang.' );
+			return new WP_Error( 'royals_video', __( 'Kein Video-Anhang.', 'wp-webp-konverter' ) );
 		}
 		if ( ! isset( self::EXTRA[ $key ] ) ) {
-			return new WP_Error( 'royals_video', 'Unbekannte Fassung.' );
+			return new WP_Error( 'royals_video', __( 'Unbekannte Fassung.', 'wp-webp-konverter' ) );
 		}
 		if ( ! self::is_mp4( $src ) ) {
-			return new WP_Error( 'royals_video', 'Die Fassung ist kein MP4-Video.' );
+			return new WP_Error( 'royals_video', __( 'Die Fassung ist kein MP4-Video.', 'wp-webp-konverter' ) );
 		}
 		$up  = wp_get_upload_dir();
 		$rel = (string) get_post_meta( $id, '_wp_attached_file', true );
 		if ( ! $rel ) {
-			return new WP_Error( 'royals_video', 'Die Videodatei fehlt auf dem Server.' );
+			return new WP_Error( 'royals_video', __( 'Die Videodatei fehlt auf dem Server.', 'wp-webp-konverter' ) );
 		}
+		$source = Royals_WebP_Converter::upload_path( $rel );
+		if ( ! $source ) { return new WP_Error( 'royals_video', __( 'Ungültiger Upload-Pfad.', 'wp-webp-konverter' ) ); }
 		$this->drop_extras( $id, $key );
-		$dir  = dirname( $up['basedir'] . '/' . $rel );
+		$dir  = dirname( $source );
 		$name = wp_unique_filename( $dir, pathinfo( $rel, PATHINFO_FILENAME ) . self::EXTRA[ $key ]['suffix'] . '.mp4' );
-		if ( ! @copy( $src, $dir . '/' . $name ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors
-			return new WP_Error( 'royals_video', 'Die Fassung konnte nicht gespeichert werden.' );
+		$destination = Royals_WebP_Converter::upload_path( ltrim( str_replace( wp_normalize_path( $up['basedir'] ), '', wp_normalize_path( $dir . '/' . $name ) ), '/' ) );
+		if ( ! $destination || ! @copy( $src, $destination ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors
+			return new WP_Error( 'royals_video', __( 'Die Fassung konnte nicht gespeichert werden.', 'wp-webp-konverter' ) );
 		}
 		$all         = $this->extra_meta( $id );
 		$all[ $key ] = array(
-			'file'   => ltrim( str_replace( $up['basedir'], '', $dir . '/' . $name ), '/' ),
-			'bytes'  => (int) filesize( $dir . '/' . $name ),
+			'file'   => ltrim( str_replace( $up['basedir'], '', $destination ), '/' ),
+			'bytes'  => (int) filesize( $destination ),
 			'width'  => max( 0, (int) ( $info['width'] ?? 0 ) ),
 			'height' => max( 0, (int) ( $info['height'] ?? 0 ) ),
 			'codec'  => 'av1' === $key ? 'av1' : 'avc',
@@ -601,7 +617,7 @@ final class Royals_WebP_Videos {
 		update_post_meta( $id, self::META_EXTRA, $all );
 		return array(
 			'status' => 'ok',
-			'msg'    => sprintf( '%s gespeichert (%s)', self::EXTRA[ $key ]['label'], size_format( $all[ $key ]['bytes'], 1 ) ),
+			'msg'    => sprintf( /* translators: 1: Name, 2: Größe */ __( '%s gespeichert (%s)', 'wp-webp-konverter' ), self::EXTRA[ $key ]['label'], size_format( $all[ $key ]['bytes'], 1 ) ),
 			'info'   => $this->info( $id ),
 		);
 	}
@@ -623,7 +639,8 @@ final class Royals_WebP_Videos {
 				continue;
 			}
 			if ( ! empty( $e['file'] ) ) {
-				wp_delete_file( $up['basedir'] . '/' . $e['file'] );
+				$file = Royals_WebP_Converter::upload_path( $e['file'] );
+				if ( $file ) { wp_delete_file( $file ); }
 			}
 			unset( $all[ $key ] );
 		}
@@ -639,7 +656,8 @@ final class Royals_WebP_Videos {
 		$up  = wp_get_upload_dir();
 		$out = array();
 		foreach ( $this->extra_meta( $id ) as $key => $e ) {
-			if ( empty( $e['file'] ) || ! isset( self::EXTRA[ $key ] ) || ! file_exists( $up['basedir'] . '/' . $e['file'] ) ) {
+			$file = empty( $e['file'] ) ? '' : Royals_WebP_Converter::upload_path( $e['file'] );
+			if ( ! $file || ! isset( self::EXTRA[ $key ] ) || ! file_exists( $file ) ) {
 				continue;
 			}
 			$out[ $key ] = array_merge( $e, array( 'url' => $up['baseurl'] . '/' . $e['file'], 'label' => self::EXTRA[ $key ]['label'] ) );
@@ -658,17 +676,17 @@ final class Royals_WebP_Videos {
 		$id = (int) $id;
 		if ( 'upload' === $what ) {
 			if ( ! current_user_can( 'upload_files' ) || ! current_user_can( 'edit_post', $id ) ) {
-				return new WP_Error( 'royals_video', 'Keine Berechtigung', array( 'status' => 403 ) );
+				return new WP_Error( 'royals_video', __( 'Keine Berechtigung', 'wp-webp-konverter' ), array( 'status' => 403 ) );
 			}
 			$action = self::NONCE_UP;
 		} else {
 			if ( ! current_user_can( Royals_WebP_Converter::cap() ) ) {
-				return new WP_Error( 'royals_video', 'Keine Berechtigung', array( 'status' => 403 ) );
+				return new WP_Error( 'royals_video', __( 'Keine Berechtigung', 'wp-webp-konverter' ), array( 'status' => 403 ) );
 			}
 			$action = Royals_WebP_Converter::NONCE;
 		}
 		if ( ! wp_verify_nonce( (string) $nonce, $action ) ) {
-			return new WP_Error( 'royals_video', 'Sitzung abgelaufen – bitte die Seite neu laden.', array( 'status' => 403 ) );
+			return new WP_Error( 'royals_video', __( 'Sitzung abgelaufen – bitte die Seite neu laden.', 'wp-webp-konverter' ), array( 'status' => 403 ) );
 		}
 		return true;
 	}
@@ -719,7 +737,7 @@ final class Royals_WebP_Videos {
 		// nosemgrep: php.lang.security.injection.tainted-filename.tainted-filename -- Pfad aus is_uploaded_file() bzw. nur Hex-Zeichen (part_path)
 		$file  = $part ? ( is_file( $part ) ? $part : '' ) : self::posted_file( 'file' );
 		if ( ! $file ) {
-			$this->send( new WP_Error( 'royals_video', sprintf( 'Datei nicht angekommen (höchstens %s je Upload).', size_format( wp_max_upload_size() ) ) ) );
+			$this->send( new WP_Error( 'royals_video', sprintf( __( 'Datei nicht angekommen (höchstens %s je Upload).', 'wp-webp-konverter' ), size_format( wp_max_upload_size() ) ) ) );
 		}
 		$r = $this->replace( $id, $file, self::posted_file( 'poster' ), self::posted_stats() );
 		if ( $part ) {
@@ -739,7 +757,7 @@ final class Royals_WebP_Videos {
 		$token = isset( $_POST['token'] ) ? sanitize_key( wp_unslash( $_POST['token'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- guard()
 		$file  = self::posted_file( 'part' );
 		if ( ! $token || ! $file ) {
-			$this->send( new WP_Error( 'royals_video', 'Stück nicht angekommen.' ) );
+			$this->send( new WP_Error( 'royals_video', __( 'Stück nicht angekommen.', 'wp-webp-konverter' ) ) );
 		}
 		$r = $this->part_append( self::part_key( get_current_user_id(), $scope . '|' . $id . '|' . $token ), (int) ( $_POST['index'] ?? -1 ), $file ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- guard()
 		$this->send( is_wp_error( $r ) ? $r : array( 'status' => 'ok', 'size' => $r ) );
@@ -758,7 +776,7 @@ final class Royals_WebP_Videos {
 		// nosemgrep: php.lang.security.injection.tainted-filename.tainted-filename -- Pfad aus is_uploaded_file() bzw. nur Hex-Zeichen (part_path)
 		$file  = $part ? ( is_file( $part ) ? $part : '' ) : self::posted_file( 'file' );
 		if ( ! $file ) {
-			$this->send( new WP_Error( 'royals_video', 'Fassung nicht angekommen.' ) );
+			$this->send( new WP_Error( 'royals_video', __( 'Fassung nicht angekommen.', 'wp-webp-konverter' ) ) );
 		}
 		$r = $this->set_extra( $id, $key, $file, self::posted_stats() );
 		if ( $part ) {
@@ -789,11 +807,8 @@ final class Royals_WebP_Videos {
 	private function tmp_dir() {
 		$up  = wp_get_upload_dir();
 		$dir = $up['basedir'] . '/' . self::TMP_SUB;
-		if ( ! is_dir( $dir ) ) {
-			wp_mkdir_p( $dir );
-			file_put_contents( $dir . '/.htaccess', "Require all denied\nDeny from all\n" ); // phpcs:ignore WordPress.WP.AlternativeFunctions
-			file_put_contents( $dir . '/index.php', "<?php\n// Stille.\n" ); // phpcs:ignore WordPress.WP.AlternativeFunctions
-		}
+		if ( ! is_dir( $dir ) ) { wp_mkdir_p( $dir ); }
+		Royals_WebP_Converter::write_protection( $dir );
 		return $dir;
 	}
 
@@ -816,24 +831,24 @@ final class Royals_WebP_Videos {
 		$path  = $this->part_path( $key );
 		$index = (int) $index;
 		if ( $index < 0 || ! is_file( $src ) ) {
-			return new WP_Error( 'royals_video', 'Ungültiges Stück.' );
+			return new WP_Error( 'royals_video', __( 'Ungültiges Stück.', 'wp-webp-konverter' ) );
 		}
 		if ( 0 === $index ) {
 			$this->cleanup_parts();
 			$this->part_drop( $path );
 		} elseif ( ! is_file( $path ) || (int) @file_get_contents( $path . '.idx' ) !== $index - 1 ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors,WordPress.WP.AlternativeFunctions
-			return new WP_Error( 'royals_video', 'Stück ' . ( $index + 1 ) . ' passt nicht an das vorige – Upload bitte neu starten.' );
+			return new WP_Error( 'royals_video', sprintf( /* translators: %d: Stücknummer */ __( 'Stück %d passt nicht an das vorige – Upload bitte neu starten.', 'wp-webp-konverter' ), $index + 1 ) );
 		}
 		clearstatcache();
 		$have = is_file( $path ) ? (int) filesize( $path ) : 0;
 		if ( $have + (int) filesize( $src ) > self::max_bytes() ) {
 			$this->part_drop( $path );
-			return new WP_Error( 'royals_video', sprintf( 'Das Video ist größer als %s.', size_format( self::max_bytes() ) ) );
+			return new WP_Error( 'royals_video', sprintf( __( 'Das Video ist größer als %s.', 'wp-webp-konverter' ), size_format( self::max_bytes() ) ) );
 		}
 		$in  = fopen( $src, 'rb' ); // phpcs:ignore WordPress.WP.AlternativeFunctions
 		$out = fopen( $path, 'ab' ); // phpcs:ignore WordPress.WP.AlternativeFunctions
 		if ( ! $in || ! $out ) {
-			return new WP_Error( 'royals_video', 'Teildatei nicht beschreibbar.' );
+			return new WP_Error( 'royals_video', __( 'Teildatei nicht beschreibbar.', 'wp-webp-konverter' ) );
 		}
 		stream_copy_to_stream( $in, $out );
 		fclose( $in ); // phpcs:ignore WordPress.WP.AlternativeFunctions
@@ -863,27 +878,27 @@ final class Royals_WebP_Videos {
 	 */
 	public function chunk_request( array $req, array $file ) {
 		if ( ! current_user_can( 'upload_files' ) ) {
-			return new WP_Error( 'royals_video', 'Keine Berechtigung' );
+			return new WP_Error( 'royals_video', __( 'Keine Berechtigung', 'wp-webp-konverter' ) );
 		}
 		if ( ! wp_verify_nonce( (string) ( $req['_wpnonce'] ?? '' ), 'media-form' ) ) {
-			return new WP_Error( 'royals_video', 'Sitzung abgelaufen – bitte die Seite neu laden.' );
+			return new WP_Error( 'royals_video', __( 'Sitzung abgelaufen – bitte die Seite neu laden.', 'wp-webp-konverter' ) );
 		}
 		$post_id = absint( $req['post_id'] ?? 0 );
 		if ( $post_id && ! current_user_can( 'edit_post', $post_id ) ) {
-			return new WP_Error( 'royals_video', 'Keine Berechtigung für diesen Beitrag' );
+			return new WP_Error( 'royals_video', __( 'Keine Berechtigung für diesen Beitrag', 'wp-webp-konverter' ) );
 		}
 		$name = sanitize_file_name( (string) ( $req['name'] ?? '' ) );
 		$type = wp_check_filetype( $name );
 		if ( ! $name || 0 !== strpos( (string) $type['type'], 'video/' ) ) {
-			return new WP_Error( 'royals_video', 'In Stücken lassen sich nur Videos hochladen.' );
+			return new WP_Error( 'royals_video', __( 'In Stücken lassen sich nur Videos hochladen.', 'wp-webp-konverter' ) );
 		}
 		$chunk  = (int) ( $req['chunk'] ?? -1 );
 		$chunks = (int) ( $req['chunks'] ?? 0 );
 		if ( $chunks < 1 || $chunk < 0 || $chunk >= $chunks || $chunks * self::chunk_size() > self::max_bytes() + self::chunk_size() ) {
-			return new WP_Error( 'royals_video', 'Ungültiges Stück.' );
+			return new WP_Error( 'royals_video', __( 'Ungültiges Stück.', 'wp-webp-konverter' ) );
 		}
 		if ( empty( $file['tmp_name'] ) || ! empty( $file['error'] ) ) {
-			return new WP_Error( 'royals_video', 'Stück nicht angekommen.' );
+			return new WP_Error( 'royals_video', __( 'Stück nicht angekommen.', 'wp-webp-konverter' ) );
 		}
 		$path = $this->part_path( self::part_key( get_current_user_id(), 'upload|' . $name . '|' . $chunks . '|' . $post_id ) );
 		$size = $this->part_append( self::part_key( get_current_user_id(), 'upload|' . $name . '|' . $chunks . '|' . $post_id ), $chunk, $file['tmp_name'] );
@@ -933,11 +948,11 @@ final class Royals_WebP_Videos {
 				wp_send_json( array( 'success' => true, 'data' => array( 'chunk' => $r['chunk'] ) ) );
 			}
 			$att = wp_prepare_attachment_for_js( $r['id'] );
-			wp_send_json( $att ? array( 'success' => true, 'data' => $att ) : array( 'success' => false, 'data' => array( 'message' => 'Anhang nicht lesbar', 'filename' => $name ) ) );
+			wp_send_json( $att ? array( 'success' => true, 'data' => $att ) : array( 'success' => false, 'data' => array( 'message' => __( 'Anhang nicht lesbar', 'wp-webp-konverter' ), 'filename' => $name ) ) );
 		}
 		// Medien › Datei hinzufügen (short=1): ID bzw. Fehler-HTML wie async-upload.php.
 		if ( is_wp_error( $r ) ) {
-			echo '<div class="error-div error"><strong>' . esc_html( sprintf( '„%s“ konnte nicht hochgeladen werden.', $name ) ) . '</strong><br />' . esc_html( $r->get_error_message() ) . '</div>';
+			echo '<div class="error-div error"><strong>' . esc_html( sprintf( __( '„%s“ konnte nicht hochgeladen werden.', 'wp-webp-konverter' ), $name ) ) . '</strong><br />' . esc_html( $r->get_error_message() ) . '</div>';
 		} elseif ( $r['done'] ) {
 			// nosemgrep: php.lang.security.injection.echoed-request.echoed-request -- Ausgabe ist escaped (esc_attr/esc_html/int)
 			echo (int) $r['id'];
@@ -970,7 +985,7 @@ final class Royals_WebP_Videos {
 			'mbit'      => (float) self::QUALITY[ $s['quality'] ],
 			'qualities' => array_map(
 				function ( $k ) {
-					return array( 'key' => $k, 'label' => self::QUALITY_LABELS[ $k ], 'mbit' => self::QUALITY[ $k ] );
+					return array( 'key' => $k, 'label' => self::quality_labels()[ $k ], 'mbit' => self::QUALITY[ $k ] );
 				},
 				array_keys( self::QUALITY )
 			),
@@ -1021,14 +1036,14 @@ final class Royals_WebP_Videos {
 
 	private static function chip( array $i ) {
 		$labels = array(
-			'done'    => sprintf( 'verkleinert −%d %%', round( 100 * $i['saved'] ) ),
-			'big'     => in_array( strtolower( pathinfo( $i['file'], PATHINFO_EXTENSION ) ), array( 'mp4', 'm4v' ), true ) ? 'zu groß' : 'kein MP4',
+			'done'    => sprintf( /* translators: %d: Prozent */ __( 'verkleinert −%d %%', 'wp-webp-konverter' ), round( 100 * $i['saved'] ) ),
+			'big'     => in_array( strtolower( pathinfo( $i['file'], PATHINFO_EXTENSION ) ), array( 'mp4', 'm4v' ), true ) ? __( 'zu groß', 'wp-webp-konverter' ) : __( 'kein MP4', 'wp-webp-konverter' ),
 			'ok'      => 'OK',
-			'format'  => 'Format nicht umwandelbar',
-			'missing' => 'Datei fehlt',
+			'format'  => __( 'Format nicht umwandelbar', 'wp-webp-konverter' ),
+			'missing' => __( 'Datei fehlt', 'wp-webp-konverter' ),
 		);
 		if ( 'done' === $i['status'] && 'upload' === $i['source_t'] ) {
-			$labels['done'] = sprintf( 'beim Upload verkleinert −%d %%', round( 100 * $i['saved'] ) );
+			$labels['done'] = sprintf( __( 'beim Upload verkleinert −%d %%', 'wp-webp-konverter' ), round( 100 * $i['saved'] ) );
 		}
 		return sprintf( '<span class="rv-chip rv-chip--%1$s">%2$s</span>', esc_attr( $i['status'] ), esc_html( $labels[ $i['status'] ] ) );
 	}
@@ -1045,11 +1060,11 @@ final class Royals_WebP_Videos {
 				$i['id'],
 				esc_url( $i['source'] ),
 				esc_attr( $i['backup'] && ! empty( $i['orig']['file'] ) ? wp_basename( $i['orig']['file'] ) : $i['name'] ),
-				'done' === $i['status'] ? 'Neu verkleinern' : 'Verkleinern'
+				'done' === $i['status'] ? __( 'Neu verkleinern', 'wp-webp-konverter' ) : 'Verkleinern'
 			);
 		}
 		if ( $i['backup'] ) {
-			$out .= sprintf( '<button type="button" class="button" data-rv-restore="%d">Original wiederherstellen</button>', $i['id'] );
+			$out .= sprintf( '<button type="button" class="button" data-rv-restore="%d">%s</button>', $i['id'], esc_html__( 'Original wiederherstellen', 'wp-webp-konverter' ) );
 		}
 		return $out;
 	}
@@ -1089,48 +1104,48 @@ final class Royals_WebP_Videos {
 		$big  = count( array_filter( $rows, function ( $r ) { return 'big' === $r['status']; } ) );
 		$tg   = $this->target( 1920, 1080 );
 		?>
-		<h2 id="rw-videos">Videos</h2>
+		<h2 id="rw-videos"><?php esc_html_e( 'Videos', 'wp-webp-konverter' ); ?></h2>
 		<div class="rv-section" data-rv-section>
-			<p style="max-width:760px">Jedes Video, das in der Mediathek, im Medien-Dialog oder im Customizer hochgeladen wird, verkleinert <strong>dein Browser vor dem Upload</strong> zu einer MP4 (H.264 + AAC), die sofort startet und überall läuft – auch auf älteren iPhones. Ein Fenster unten rechts zeigt Fortschritt und Ersparnis. Schon kleine MP4 gehen unverändert durch. Aus jedem Video wird ein <strong>Standbild</strong>: Es erscheint als Vorschau in der Mediathek und im Hero, solange das Video lädt.</p>
+			<p style="max-width:760px"><?php esc_html_e( 'Jedes Video, das in der Mediathek, im Medien-Dialog oder im Customizer hochgeladen wird, verkleinert', 'wp-webp-konverter' ); ?> <strong><?php esc_html_e( 'dein Browser vor dem Upload', 'wp-webp-konverter' ); ?></strong> <?php esc_html_e( 'zu einer MP4 (H.264 + AAC), die sofort startet und überall läuft – auch auf älteren iPhones. Ein Fenster unten rechts zeigt Fortschritt und Ersparnis. Schon kleine MP4 gehen unverändert durch. Aus jedem Video wird ein', 'wp-webp-konverter' ); ?> <strong><?php esc_html_e( 'Standbild', 'wp-webp-konverter' ); ?></strong><?php esc_html_e( ': Es erscheint als Vorschau in der Mediathek und im Hero, solange das Video lädt.', 'wp-webp-konverter' ); ?></p>
 			<p class="rv-support" data-rv-support hidden></p>
 
 			<form method="post" class="rv-settings">
 				<?php wp_nonce_field( Royals_WebP_Converter::NONCE ); ?>
 				<table class="form-table" style="max-width:760px">
-					<tr><th><label for="video_max_res">Höchstens</label></th><td>
+					<tr><th><label for="video_max_res"><?php esc_html_e( 'Höchstens', 'wp-webp-konverter' ); ?></label></th><td>
 						<select id="video_max_res" name="video_max_res">
-							<?php foreach ( array( 720 => '720p (HD)', 1080 => '1080p (Full HD)', 1440 => '1440p (2K)' ) as $v => $l ) : ?>
+							<?php foreach ( array( 720 => '720p (HD)', 1080 => __( '1080p (Full HD)', 'wp-webp-konverter' ), 1440 => '1440p (2K)' ) as $v => $l ) : ?>
 								<option value="<?php echo (int) $v; ?>" <?php selected( $s['max_res'], $v ); ?>><?php echo esc_html( $l ); ?></option>
 							<?php endforeach; ?>
 						</select>
-						<p class="description">Kurze Seite des Videos, gilt auch für Hochkant-Videos vom Handy. Für den Hero reicht 1080p.</p></td></tr>
-					<tr><th>Qualität</th><td>
-						<?php foreach ( self::QUALITY_LABELS as $v => $l ) : ?>
-							<label class="rv-radio"><input type="radio" name="video_quality" value="<?php echo esc_attr( $v ); ?>" <?php checked( $s['quality'], $v ); ?>> <?php echo esc_html( $l ); ?> <span class="description">(<?php echo esc_html( number_format_i18n( self::QUALITY[ $v ], 1 ) ); ?> Mbit/s bei 1080p)</span></label>
+						<p class="description"><?php esc_html_e( 'Kurze Seite des Videos, gilt auch für Hochkant-Videos vom Handy. Für den Hero reicht 1080p.', 'wp-webp-konverter' ); ?></p></td></tr>
+					<tr><th><?php esc_html_e( 'Qualität', 'wp-webp-konverter' ); ?></th><td>
+						<?php foreach ( self::quality_labels() as $v => $l ) : ?>
+							<label class="rv-radio"><input type="radio" name="video_quality" value="<?php echo esc_attr( $v ); ?>" <?php checked( $s['quality'], $v ); ?>> <?php echo esc_html( $l ); ?> <span class="description">(<?php echo esc_html( number_format_i18n( self::QUALITY[ $v ], 1 ) ); ?> <?php esc_html_e( 'Mbit/s bei 1080p)', 'wp-webp-konverter' ); ?></span></label>
 						<?php endforeach; ?>
-						<p class="description">„Ausgewogen“ macht aus einem 22-Sekunden-Video in Full HD etwa <?php echo esc_html( size_format( $tg['total_bps'] * 22 / 8, 0 ) ); ?>.</p></td></tr>
-					<tr><th>Ton</th><td>
-						<label class="rv-radio"><input type="radio" name="video_audio" value="keep" <?php checked( $s['audio'], 'keep' ); ?>> behalten</label>
-						<label class="rv-radio"><input type="radio" name="video_audio" value="remove" <?php checked( $s['audio'], 'remove' ); ?>> entfernen</label>
-						<p class="description">Im Hero laufen Videos immer stumm; ohne Ton wird die Datei etwas kleiner.</p></td></tr>
-					<tr><th>Beim Hochladen</th><td><label><input type="checkbox" name="video_auto" value="1" <?php checked( $s['auto'] ); ?>> Videos automatisch verkleinern</label></td></tr>
-					<tr><th>Fassungen für den Hero</th><td><label><input type="checkbox" name="video_extras" value="1" <?php checked( $s['extras'] ); ?>> Zusätzlich eine Handy-Fassung (720p) und eine AV1-Fassung erzeugen</label>
-						<p class="description">Der Hero nimmt automatisch die passende Datei: AV1 für Browser, die es können (rund 40 % kleiner bei gleicher Qualität), die Handy-Fassung auf kleinen Bildschirmen, im Mobilfunk und bei langsamer Verbindung, sonst die normale MP4. Im Fenster je Video abwählbar.</p></td></tr>
+						<p class="description"><?php esc_html_e( '„Ausgewogen“ macht aus einem 22-Sekunden-Video in Full HD etwa', 'wp-webp-konverter' ); ?> <?php echo esc_html( size_format( $tg['total_bps'] * 22 / 8, 0 ) ); ?>.</p></td></tr>
+					<tr><th><?php esc_html_e( 'Ton', 'wp-webp-konverter' ); ?></th><td>
+						<label class="rv-radio"><input type="radio" name="video_audio" value="keep" <?php checked( $s['audio'], 'keep' ); ?>> <?php esc_html_e( 'behalten', 'wp-webp-konverter' ); ?></label>
+						<label class="rv-radio"><input type="radio" name="video_audio" value="remove" <?php checked( $s['audio'], 'remove' ); ?>> <?php esc_html_e( 'entfernen', 'wp-webp-konverter' ); ?></label>
+						<p class="description"><?php esc_html_e( 'Im Hero laufen Videos immer stumm; ohne Ton wird die Datei etwas kleiner.', 'wp-webp-konverter' ); ?></p></td></tr>
+					<tr><th><?php esc_html_e( 'Beim Hochladen', 'wp-webp-konverter' ); ?></th><td><label><input type="checkbox" name="video_auto" value="1" <?php checked( $s['auto'] ); ?>> <?php esc_html_e( 'Videos automatisch verkleinern', 'wp-webp-konverter' ); ?></label></td></tr>
+					<tr><th><?php esc_html_e( 'Fassungen für den Hero', 'wp-webp-konverter' ); ?></th><td><label><input type="checkbox" name="video_extras" value="1" <?php checked( $s['extras'] ); ?>> <?php esc_html_e( 'Zusätzlich eine Handy-Fassung (720p) und eine AV1-Fassung erzeugen', 'wp-webp-konverter' ); ?></label>
+						<p class="description"><?php esc_html_e( 'Der Hero nimmt automatisch die passende Datei: AV1 für Browser, die es können (rund 40 % kleiner bei gleicher Qualität), die Handy-Fassung auf kleinen Bildschirmen, im Mobilfunk und bei langsamer Verbindung, sonst die normale MP4. Im Fenster je Video abwählbar.', 'wp-webp-konverter' ); ?></p></td></tr>
 				</table>
-				<p><button class="button" name="royals_webp_video_save" value="1">Video-Einstellungen speichern</button></p>
+				<p><button class="button" name="royals_webp_video_save" value="1"><?php esc_html_e( 'Video-Einstellungen speichern', 'wp-webp-konverter' ); ?></button></p>
 			</form>
 
-			<h3>Vorhandene Videos (<?php echo count( $rows ); ?>)</h3>
+			<h3><?php esc_html_e( 'Vorhandene Videos (', 'wp-webp-konverter' ); ?><?php echo count( $rows ); ?>)</h3>
 			<?php if ( ! $rows ) : ?>
-				<p>Noch keine Videos in der Mediathek.</p>
+				<p><?php esc_html_e( 'Noch keine Videos in der Mediathek.', 'wp-webp-konverter' ); ?></p>
 			<?php else : ?>
-				<p style="max-width:760px">„Verkleinern“ lädt das Video in deinen Browser, verkleinert es dort und ersetzt die Datei. ID und Adresse bleiben, aus .mov oder .webm wird .mp4 und alle Verweise werden angepasst. Das Original wandert nach <code>uploads/<?php echo esc_html( Royals_WebP_Converter::BACKUP_DIR . '/' . self::BACKUP_SUB ); ?>/</code> und lässt sich zurückholen. Den Tab dabei offen lassen.</p>
+				<p style="max-width:760px"><?php esc_html_e( '„Verkleinern“ lädt das Video in deinen Browser, verkleinert es dort und ersetzt die Datei. ID und Adresse bleiben, aus .mov oder .webm wird .mp4 und alle Verweise werden angepasst. Das Original wandert nach', 'wp-webp-konverter' ); ?> <code><?php esc_html_e( 'uploads/', 'wp-webp-konverter' ); ?><?php echo esc_html( Royals_WebP_Converter::BACKUP_DIR . '/' . self::BACKUP_SUB ); ?>/</code> <?php esc_html_e( 'und lässt sich zurückholen. Den Tab dabei offen lassen.', 'wp-webp-konverter' ); ?></p>
 				<p>
-					<button type="button" class="button button-primary button-hero" data-rv-all <?php disabled( ! $big || ! current_user_can( Royals_WebP_Converter::cap() ) ); ?>>Alle <?php echo (int) $big; ?> zu großen Videos verkleinern</button>
-					<button type="button" class="button button-hero" data-rv-stop disabled>Stopp</button>
+					<button type="button" class="button button-primary button-hero" data-rv-all <?php disabled( ! $big || ! current_user_can( Royals_WebP_Converter::cap() ) ); ?>><?php esc_html_e( 'Alle', 'wp-webp-konverter' ); ?> <?php echo (int) $big; ?> <?php esc_html_e( 'zu großen Videos verkleinern', 'wp-webp-konverter' ); ?></button>
+					<button type="button" class="button button-hero" data-rv-stop disabled><?php esc_html_e( 'Stopp', 'wp-webp-konverter' ); ?></button>
 				</p>
 				<table class="widefat striped rv-table">
-					<thead><tr><th class="rv-thumb"><span class="screen-reader-text">Vorschau</span></th><th>Video</th><th>Auflösung</th><th>Länge</th><th>Größe</th><th>Datenrate</th><th>Status</th><th><span class="screen-reader-text">Aktion</span></th></tr></thead>
+					<thead><tr><th class="rv-thumb"><span class="screen-reader-text"><?php esc_html_e( 'Vorschau', 'wp-webp-konverter' ); ?></span></th><th><?php esc_html_e( 'Video', 'wp-webp-konverter' ); ?></th><th><?php esc_html_e( 'Auflösung', 'wp-webp-konverter' ); ?></th><th><?php esc_html_e( 'Länge', 'wp-webp-konverter' ); ?></th><th><?php esc_html_e( 'Größe', 'wp-webp-konverter' ); ?></th><th><?php esc_html_e( 'Datenrate', 'wp-webp-konverter' ); ?></th><th><?php esc_html_e( 'Status', 'wp-webp-konverter' ); ?></th><th><span class="screen-reader-text"><?php esc_html_e( 'Aktion', 'wp-webp-konverter' ); ?></span></th></tr></thead>
 					<tbody>
 					<?php
 					foreach ( $rows as $r ) {
@@ -1160,11 +1175,11 @@ final class Royals_WebP_Videos {
 		if ( 'done' === $i['status'] && ! empty( $i['orig']['bytes'] ) ) {
 			$html .= '<p class="description">' . esc_html(
 				sprintf(
-					'Vorher %1$s (%2$s), verkleinert am %3$s. %4$s',
+					__( 'Vorher %1$s (%2$s), verkleinert am %3$s. %4$s', 'wp-webp-konverter' ),
 					size_format( $i['orig']['bytes'], 1 ),
 					wp_basename( (string) ( $i['orig']['file'] ?? '' ) ),
 					wp_date( 'd.m.Y, H:i', $i['time'] ),
-					$i['backup'] ? 'Original gesichert.' : 'Original nicht auf dem Server (beim Upload verkleinert).'
+					$i['backup'] ? __( 'Original gesichert.', 'wp-webp-konverter' ) : __( 'Original nicht auf dem Server (beim Upload verkleinert).', 'wp-webp-konverter' )
 				)
 			) . '</p>';
 		}
@@ -1173,7 +1188,7 @@ final class Royals_WebP_Videos {
 			foreach ( $i['extras'] as $e ) {
 				$list[] = sprintf( '<a href="%s" target="_blank" rel="noopener">%s</a> (%s)', esc_url( $e['url'] ), esc_html( $e['label'] ), esc_html( size_format( $e['bytes'], 1 ) ) );
 			}
-			$html .= '<p class="description">Weitere Fassungen für den Hero: ' . implode( ', ', $list ) . '</p>';
+			$html .= '<p class="description">' . esc_html__( 'Weitere Fassungen für den Hero:', 'wp-webp-konverter' ) . ' ' . implode( ', ', $list ) . '</p>';
 		}
 		$html .= '<p class="rv-field__actions">' . $this->buttons( $i ) . '</p></div>';
 		return $html;
@@ -1184,7 +1199,7 @@ final class Royals_WebP_Videos {
 			return $fields;
 		}
 		$fields['royals_video'] = array(
-			'label'         => 'Video',
+			'label'         => __( 'Video', 'wp-webp-konverter' ),
 			'input'         => 'html',
 			'html'          => $this->field_html( $this->info( $post->ID ) ),
 			'show_in_edit'  => true,

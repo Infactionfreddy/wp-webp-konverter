@@ -2,13 +2,14 @@
 /**
  * Plugin Name: WP WebP-Konverter
  * Description: Wandelt Bilder in WebP um, verkleinert Videos, zieht fehlende Bildgrößen nach und findet Duplikate (Medien → Bilder optimieren).
- * Version: 1.3.0
+ * Version: 1.4.0
  * Author: infactionfreddy
  * Author URI: https://github.com/Infactionfreddy
  * Plugin URI: https://github.com/Infactionfreddy/wp-webp-konverter
  * Requires PHP: 7.4
  * Requires at least: 6.4
  * Text Domain: wp-webp-konverter
+ * Domain Path: /languages
  * License: GPL-2.0-or-later
  * Update URI: https://github.com/Infactionfreddy/wp-webp-konverter
  *

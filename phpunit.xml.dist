@@ -1,0 +1,4 @@
+<?xml version="1.0"?>
+<phpunit bootstrap="tests/bootstrap.php" colors="false">
+	<testsuites><testsuite name="Royals WebP Konverter"><directory>tests</directory></testsuite></testsuites>
+</phpunit>

@@ -14,9 +14,12 @@ final class Royals_WebP_Converter {
 	const OPT_LOG      = 'royals_webp_log';
 	const META_DONE    = '_royals_webp_converted';
 	const META_ALIAS   = '_royals_alias_of';
-	const VERSION      = '1.3.0';
+	const VERSION      = '1.4.0';
 	const BACKUP_DIR   = 'royals-webp-backup';
 	const NONCE        = 'royals_webp_nonce';
+	const LOCK_KEY     = 'royals_webp_run_lock';
+	const RUN_BUDGET   = 20;
+	const LOCK_TTL     = 60;
 
 	/** @var self */
 	private static $instance;
@@ -46,6 +49,8 @@ final class Royals_WebP_Converter {
 		add_filter( 'plugin_action_links_' . plugin_basename( dirname( __DIR__ ) . '/wp-webp-konverter.php' ), array( $this, 'aktionslinks' ) );
 		add_action( 'admin_init', array( $this, 'handle_settings' ) );
 		add_action( 'admin_init', array( $this, 'maybe_upgrade' ) );
+		add_action( 'init', array( $this, 'protect_backup_dir' ), 1 );
+		add_action( 'init', array( $this, 'load_textdomain' ), 2 );
 		add_action( 'wp_ajax_royals_webp_batch', array( $this, 'ajax_batch' ) );
 		add_action( 'wp_ajax_royals_webp_restore', array( $this, 'ajax_restore' ) );
 		add_action( 'wp_ajax_royals_webp_analyze', array( $this, 'ajax_analyze' ) );
@@ -67,6 +72,10 @@ final class Royals_WebP_Converter {
 		return (string) apply_filters( 'royals_webp_capability', 'manage_options' );
 	}
 
+	public function load_textdomain() {
+		load_plugin_textdomain( 'wp-webp-konverter', false, dirname( plugin_basename( dirname( __DIR__ ) . '/wp-webp-konverter.php' ) ) . '/languages' );
+	}
+
 	/** Einmalig nach dem Update: Yoast-Vorschaubilder aus frueheren Umstellungen reparieren. */
 	public function maybe_upgrade() {
 		if ( version_compare( (string) get_option( 'royals_webp_version', '0' ), self::VERSION, '>=' ) ) {
@@ -83,6 +92,9 @@ final class Royals_WebP_Converter {
 			'quality'      => 90,
 			'only_smaller' => 1,
 			'batch'        => 4,
+			'keep_original' => 0,
+			'upload_only_smaller' => 0,
+			'upload_lossless' => 0,
 		);
 		return wp_parse_args( (array) get_option( self::OPT_SETTINGS, array() ), $defaults );
 	}
@@ -96,11 +108,89 @@ final class Royals_WebP_Converter {
 			'quality'      => max( 50, min( 100, (int) ( $_POST['quality'] ?? 90 ) ) ),
 			'only_smaller' => empty( $_POST['only_smaller'] ) ? 0 : 1,
 			'batch'        => max( 1, min( 10, (int) ( $_POST['batch'] ?? 4 ) ) ),
+			'keep_original' => empty( $_POST['keep_original'] ) ? 0 : 1,
+			'upload_only_smaller' => empty( $_POST['upload_only_smaller'] ) ? 0 : 1,
+			'upload_lossless' => empty( $_POST['upload_lossless'] ) ? 0 : 1,
 		);
+		update_option( 'royals_webp_delete_backups_on_uninstall', empty( $_POST['delete_backups_on_uninstall'] ) ? 0 : 1, false );
 		update_option( self::OPT_SETTINGS, $s, false );
 		delete_transient( 'royals_webp_analysis' );
 		wp_safe_redirect( add_query_arg( array( 'page' => 'royals-webp', 'saved' => 1 ), admin_url( 'upload.php' ) ) );
 		exit;
+	}
+
+	/** Schutzdateien (.htaccess mit IfModule, index.php) in einen Ordner schreiben; idempotent, auch fuer bestehende Ordner. */
+	public static function write_protection( $dir ) {
+		if ( ! is_dir( $dir ) ) { return; }
+		$rules = "# Royals WebP backup protection\n<IfModule mod_authz_core.c>\nRequire all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\nOrder deny,allow\nDeny from all\n</IfModule>\n";
+		$file = trailingslashit( $dir ) . '.htaccess';
+		$current_rules = file_exists( $file ) ? (string) @file_get_contents( $file ) : ''; // phpcs:ignore WordPress.PHP.NoSilencedErrors
+		if ( false === strpos( $current_rules, '# Royals WebP backup protection' ) ) { @file_put_contents( $file, $current_rules . "\n" . $rules, LOCK_EX ); } // phpcs:ignore WordPress.PHP.NoSilencedErrors
+		$index = trailingslashit( $dir ) . 'index.php';
+		if ( ! file_exists( $index ) ) { @file_put_contents( $index, "<?php\n// Silence is golden.\n", LOCK_EX ); } // phpcs:ignore WordPress.PHP.NoSilencedErrors
+	}
+
+	/**
+	 * Sichert vorhandene Sicherungsordner ab. Ohne $create nur im Admin/Ajax/WP-CLI, nur wenn der Ordner existiert und
+	 * nur einmal je Version (Option); mit $create (Sicherung wird geschrieben) wird der Ordner angelegt.
+	 */
+	public function protect_backup_dir( $create = false ) {
+		$create = true === $create;
+		if ( ! $create ) {
+			$cli = defined( 'WP_CLI' ) && WP_CLI;
+			if ( ! ( $cli || ( function_exists( 'is_admin' ) && is_admin() ) || ( function_exists( 'wp_doing_ajax' ) && wp_doing_ajax() ) ) ) { return; }
+			if ( get_option( 'royals_webp_protected' ) === self::VERSION ) { return; }
+		}
+		$up = wp_get_upload_dir();
+		$root = trailingslashit( wp_normalize_path( $up['basedir'] ) ) . self::BACKUP_DIR;
+		if ( ! is_dir( $root ) && ! ( $create && wp_mkdir_p( $root ) ) ) { return; }
+		$root = realpath( $root );
+		$base = realpath( $up['basedir'] );
+		if ( ! $root || ! $base || 0 !== strpos( wp_normalize_path( $root ) . '/', trailingslashit( wp_normalize_path( $base ) ) ) ) { return; }
+		self::write_protection( $root );
+		if ( ! $create ) { update_option( 'royals_webp_protected', self::VERSION, false ); }
+	}
+
+	/** Nur relative, normalisierte Dateien innerhalb uploads zulassen. */
+	public static function upload_path( $relative ) {
+		$relative = wp_normalize_path( (string) $relative );
+		if ( '' === $relative || 0 === strpos( $relative, '/' ) || preg_match( '#(^|/)\.\.?(/|$)|[\\\\]#', $relative ) ) { return ''; }
+		$up = wp_get_upload_dir();
+		$base = realpath( $up['basedir'] );
+		$path = wp_normalize_path( trailingslashit( $up['basedir'] ) . $relative );
+		$probe = dirname( $path );
+		while ( ! realpath( $probe ) && dirname( $probe ) !== $probe ) { $probe = dirname( $probe ); }
+		$parent = realpath( $probe );
+		if ( ! $base || ! $parent || 0 !== strpos( trailingslashit( wp_normalize_path( $parent ) ), trailingslashit( wp_normalize_path( $base ) ) ) ) { return ''; }
+		$real = realpath( $path );
+		if ( $real && 0 !== strpos( trailingslashit( wp_normalize_path( $real ) ), trailingslashit( wp_normalize_path( $base ) ) ) ) { return ''; }
+		return $path;
+	}
+
+	/** Per-image postmeta is authoritative; legacy option entries are read for backwards compatibility. */
+	public function log_entry( $id ) {
+		if ( 'attachment' !== get_post_type( (int) $id ) ) { return array(); } // keine Karteileichen geloeschter Anhaenge
+		$entry = get_post_meta( (int) $id, '_royals_webp_undo', true );
+		if ( is_array( $entry ) ) { return ! empty( $entry['restored'] ) ? array() : $entry; }
+		$legacy = (array) get_option( self::OPT_LOG, array() );
+		if ( isset( $legacy[ (int) $id ] ) && is_array( $legacy[ (int) $id ] ) ) {
+			update_post_meta( (int) $id, '_royals_webp_undo', $legacy[ (int) $id ] );
+			return $legacy[ (int) $id ];
+		}
+		return array();
+	}
+
+	public function log_ids() {
+		global $wpdb;
+		$ids = $wpdb->get_col( $wpdb->prepare( "SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = %s", '_royals_webp_undo' ) );
+		$ids = array_unique( array_map( 'intval', array_merge( (array) $ids, array_keys( (array) get_option( self::OPT_LOG, array() ) ) ) ) );
+		return array_values( array_filter( $ids, function ( $id ) { return 'attachment' === get_post_type( $id ); } ) );
+	}
+
+	public function all_log_entries() {
+		$entries = array();
+		foreach ( $this->log_ids() as $id ) { $entry = $this->log_entry( $id ); if ( $entry ) { $entries[ $id ] = $entry; } }
+		return $entries;
 	}
 
 	/** Groessen aelterer JPEG/PNG-Originale ebenfalls als WebP erzeugen (neue Uploads sind bereits WebP). */
@@ -127,30 +217,31 @@ final class Royals_WebP_Converter {
 			return $cached;
 		}
 		global $wpdb;
-		$rows = $wpdb->get_results( "SELECT p.ID, p.post_mime_type, f.meta_value AS file FROM {$wpdb->posts} p LEFT JOIN {$wpdb->postmeta} f ON f.post_id = p.ID AND f.meta_key = '_wp_attached_file' WHERE p.post_type = 'attachment' AND p.post_mime_type LIKE 'image/%' AND NOT EXISTS ( SELECT 1 FROM {$wpdb->postmeta} al WHERE al.post_id = p.ID AND al.meta_key = '" . self::META_ALIAS . "' )" );
-		$up   = wp_get_upload_dir();
 		$out  = array( 'total' => 0, 'types' => array(), 'candidates' => 0, 'candidate_bytes' => 0, 'converted' => 0, 'missing' => 0, 'largest' => array(), 'bytes_total' => 0 );
 		$done = $wpdb->get_col( $wpdb->prepare( "SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = %s", self::META_DONE ) );
 		$done = array_flip( array_map( 'intval', $done ) );
-		foreach ( $rows as $r ) {
+		$offset = 0;
+		do {
+			$rows = $wpdb->get_results( $wpdb->prepare( "SELECT p.ID, p.post_mime_type, f.meta_value AS file FROM {$wpdb->posts} p LEFT JOIN {$wpdb->postmeta} f ON f.post_id = p.ID AND f.meta_key = '_wp_attached_file' WHERE p.post_type = 'attachment' AND p.post_mime_type LIKE 'image/%' AND NOT EXISTS ( SELECT 1 FROM {$wpdb->postmeta} al WHERE al.post_id = p.ID AND al.meta_key = %s ) ORDER BY p.ID ASC LIMIT %d OFFSET %d", self::META_ALIAS, 250, $offset ) );
+			foreach ( (array) $rows as $r ) {
 			$out['total']++;
 			$mime = $r->post_mime_type;
 			if ( ! isset( $out['types'][ $mime ] ) ) {
 				$out['types'][ $mime ] = array( 'count' => 0, 'bytes' => 0 );
 			}
 			$out['types'][ $mime ]['count']++;
-			$path = $r->file ? $up['basedir'] . '/' . $r->file : '';
+			$path = $r->file ? self::upload_path( $r->file ) : '';
 			if ( ! $path || ! file_exists( $path ) ) {
 				$out['missing']++;
 				continue;
 			}
 			$bytes = (int) filesize( $path );
 			$meta  = wp_get_attachment_metadata( $r->ID );
-			$dir   = dirname( $path );
+			$relative_dir = dirname( wp_normalize_path( $r->file ) );
 			if ( ! empty( $meta['sizes'] ) ) {
 				foreach ( $meta['sizes'] as $sz ) {
-					$sp = $dir . '/' . $sz['file'];
-					if ( file_exists( $sp ) ) {
+					$sp = self::upload_path( trailingslashit( '.' === $relative_dir ? '' : $relative_dir ) . sanitize_file_name( $sz['file'] ?? '' ) );
+					if ( $sp && file_exists( $sp ) ) {
 						$bytes += (int) filesize( $sp );
 					}
 				}
@@ -163,11 +254,17 @@ final class Royals_WebP_Converter {
 				$out['candidates']++;
 				$out['candidate_bytes'] += $bytes;
 				$out['largest'][]        = array( 'id' => (int) $r->ID, 'file' => $r->file, 'bytes' => $bytes );
+				if ( count( $out['largest'] ) > 15 ) {
+					usort( $out['largest'], function ( $a, $b ) { return $b['bytes'] <=> $a['bytes']; } );
+					$out['largest'] = array_slice( $out['largest'], 0, 15 );
+				}
 			}
-		}
+			}
+			$offset += 250;
+		} while ( count( (array) $rows ) === 250 );
 		usort( $out['largest'], function ( $a, $b ) { return $b['bytes'] <=> $a['bytes']; } );
 		$out['largest'] = array_slice( $out['largest'], 0, 15 );
-		$out['log']           = count( (array) get_option( self::OPT_LOG, array() ) );
+		$out['log']           = count( $this->all_log_entries() );
 		$out['missing_sizes'] = count( $this->uploads->missing_ids() );
 		$out['time']          = time();
 		set_transient( 'royals_webp_analysis', $out, HOUR_IN_SECONDS );
@@ -176,7 +273,6 @@ final class Royals_WebP_Converter {
 
 	/** Testlauf: die groessten Kandidaten probeweise nach WebP wandeln (nur im Speicher/Temp), Ersparnis messen. */
 	public function sample_savings( array $largest, $quality, $n = 8 ) {
-		$up = wp_get_upload_dir();
 		$in = 0;
 		$ou = 0;
 		$k  = 0;
@@ -184,7 +280,8 @@ final class Royals_WebP_Converter {
 			if ( $k >= $n ) {
 				break;
 			}
-			$path = $up['basedir'] . '/' . $item['file'];
+			$path = self::upload_path( $item['file'] );
+			if ( ! $path ) { continue; }
 			$tmp  = tempnam( get_temp_dir(), 'royals-webp' );
 			$res  = $this->to_webp( $path, $tmp . '.webp', $quality );
 			@unlink( $tmp );
@@ -215,23 +312,30 @@ final class Royals_WebP_Converter {
 		$s    = $this->settings();
 		$up   = wp_get_upload_dir();
 		$rel  = get_post_meta( $id, '_wp_attached_file', true );
-		$path = $rel ? $up['basedir'] . '/' . $rel : '';
+		$path = $rel ? self::upload_path( $rel ) : '';
 		$res  = array( 'id' => $id, 'file' => $rel, 'status' => 'skip', 'saved' => 0, 'msg' => '' );
 
-		if ( ! $path || ! file_exists( $path ) ) {
-			update_post_meta( $id, self::META_DONE, 'missing' );
-			$res['msg'] = 'Datei fehlt';
+		if ( get_current_user_id() > 0 && ! current_user_can( 'edit_post', $id ) ) { // WP-CLI/Cron (Nutzer 0) unberuehrt
+			$res['status'] = 'error';
+			$res['msg']    = __( 'Keine Berechtigung', 'wp-webp-konverter' );
 			return $res;
 		}
+		self::heartbeat();
+		if ( ! $path || ! file_exists( $path ) ) {
+			update_post_meta( $id, self::META_DONE, 'missing' );
+			$res['msg'] = __( 'Datei fehlt', 'wp-webp-konverter' );
+			return $res;
+		}
+		$this->protect_backup_dir( true );
 		$mime = get_post_mime_type( $id );
 		if ( ! in_array( $mime, array( 'image/jpeg', 'image/png', 'image/gif' ), true ) ) {
 			update_post_meta( $id, self::META_DONE, 'skipped' );
-			$res['msg'] = 'kein JPEG/PNG/GIF';
+			$res['msg'] = __( 'kein JPEG/PNG/GIF', 'wp-webp-konverter' );
 			return $res;
 		}
 		if ( 'image/gif' === $mime && Royals_WebP_Uploads::is_animated_gif( $path ) ) {
 			update_post_meta( $id, self::META_DONE, 'animated' );
-			$res['msg'] = 'bewegtes GIF – bleibt GIF';
+			$res['msg'] = __( 'bewegtes GIF – bleibt GIF', 'wp-webp-konverter' );
 			return $res;
 		}
 		// Datei ist bereits WebP (z. B. durch einen frueheren Regenerate-Lauf mit WebP-Ausgabe): nur den Mime-Typ geradeziehen.
@@ -239,7 +343,7 @@ final class Royals_WebP_Converter {
 			wp_update_post( array( 'ID' => $id, 'post_mime_type' => 'image/webp' ) );
 			update_post_meta( $id, self::META_DONE, 'webp' );
 			$res['status'] = 'ok';
-			$res['msg']    = 'war bereits WebP, Mime-Typ korrigiert';
+			$res['msg']    = __( 'war bereits WebP, Mime-Typ korrigiert', 'wp-webp-konverter' );
 			return $res;
 		}
 		$old_meta  = wp_get_attachment_metadata( $id );
@@ -251,6 +355,7 @@ final class Royals_WebP_Converter {
 		}
 		$new_path = $this->unique_path( $new_path );
 		$saved    = $this->to_webp( $path, $new_path, (int) $s['quality'] );
+		self::heartbeat();
 		if ( is_wp_error( $saved ) ) {
 			update_post_meta( $id, self::META_DONE, 'error' );
 			$res['status'] = 'error';
@@ -260,12 +365,11 @@ final class Royals_WebP_Converter {
 		if ( ! empty( $s['only_smaller'] ) && (int) $saved['filesize'] >= (int) filesize( $path ) ) {
 			@unlink( $saved['path'] );
 			update_post_meta( $id, self::META_DONE, 'kept' );
-			$res['msg'] = 'WebP nicht kleiner – Original behalten';
+			$res['msg'] = __( 'WebP nicht kleiner – Original behalten', 'wp-webp-konverter' );
 			return $res;
 		}
 
 		// Originale + alte Groessen in den Sicherungsordner verschieben.
-		$backup_root = $up['basedir'] . '/' . self::BACKUP_DIR;
 		$old_files   = array( $rel );
 		if ( ! empty( $old_meta['original_image'] ) ) { // unskaliertes Original (big_image_size_threshold)
 			$old_files[] = trailingslashit( dirname( $rel ) ) . $old_meta['original_image'];
@@ -276,11 +380,23 @@ final class Royals_WebP_Converter {
 			}
 		}
 		$old_files = array_values( array_unique( $old_files ) );
+		$moved_files = array();
 		foreach ( $old_files as $of ) {
-			$src = $up['basedir'] . '/' . $of;
+			$src = self::upload_path( $of );
+			$dst = self::upload_path( self::BACKUP_DIR . '/' . $of );
+			if ( ! $src || ! $dst ) {
+				foreach ( $moved_files as $moved ) { @rename( self::upload_path( self::BACKUP_DIR . '/' . $moved ), self::upload_path( $moved ) ); } // phpcs:ignore WordPress.PHP.NoSilencedErrors
+				wp_delete_file( $saved['path'] );
+				return array( 'id' => $id, 'status' => 'error', 'msg' => __( 'Ungültiger Sicherungspfad', 'wp-webp-konverter' ) );
+			}
 			if ( file_exists( $src ) ) {
-				wp_mkdir_p( dirname( $backup_root . '/' . $of ) );
-				@rename( $src, $backup_root . '/' . $of );
+				wp_mkdir_p( dirname( $dst ) );
+				if ( file_exists( $dst ) || ! @rename( $src, $dst ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors
+					foreach ( $moved_files as $moved ) { @rename( self::upload_path( self::BACKUP_DIR . '/' . $moved ), self::upload_path( $moved ) ); } // phpcs:ignore WordPress.PHP.NoSilencedErrors
+					wp_delete_file( $saved['path'] );
+					return array( 'id' => $id, 'status' => 'error', 'msg' => __( 'Original konnte nicht gesichert werden', 'wp-webp-konverter' ) );
+				}
+				$moved_files[] = $of;
 			}
 		}
 
@@ -309,62 +425,79 @@ final class Royals_WebP_Converter {
 		$replaced = $this->replace_urls( $map );
 
 		$new_bytes = $this->bytes_of( $saved['path'], $new_meta );
-		$log       = (array) get_option( self::OPT_LOG, array() );
-		$log[ $id ] = array( 'old_file' => $rel, 'new_file' => $new_rel, 'old_mime' => $mime, 'old_meta' => $old_meta, 'old_files' => $old_files, 'map' => $map, 'old_bytes' => $old_bytes, 'new_bytes' => $new_bytes, 'time' => time() );
-		update_option( self::OPT_LOG, $log, false );
+		update_post_meta( $id, '_royals_webp_undo', array( 'old_file' => $rel, 'new_file' => $new_rel, 'old_mime' => $mime, 'old_meta' => $old_meta, 'old_files' => $old_files, 'map' => $map, 'old_bytes' => $old_bytes, 'new_bytes' => $new_bytes, 'time' => time() ) );
 		update_post_meta( $id, self::META_DONE, 'webp' );
 		delete_transient( 'royals_webp_analysis' );
 
 		$res['status'] = 'ok';
 		$res['saved']  = max( 0, $old_bytes - $new_bytes );
-		$res['msg']    = sprintf( '%s → %s, %d Verweise angepasst', size_format( $old_bytes ), size_format( $new_bytes ), $replaced );
+		$res['msg']    = sprintf( __( '%s → %s, %d Verweise angepasst', 'wp-webp-konverter' ), size_format( $old_bytes ), size_format( $new_bytes ), $replaced );
 		return $res;
 	}
 
 	/** Eine Umstellung rueckgaengig machen. */
 	public function restore( $id ) {
 		$id  = (int) $id;
-		$log = (array) get_option( self::OPT_LOG, array() );
-		if ( empty( $log[ $id ] ) ) {
-			return array( 'id' => $id, 'status' => 'skip', 'msg' => 'kein Eintrag' );
+		$e = $this->log_entry( $id );
+		if ( ! $e ) {
+			return array( 'id' => $id, 'status' => 'skip', 'msg' => __( 'kein Eintrag', 'wp-webp-konverter' ) );
 		}
 		if ( '' !== (string) get_post_meta( $id, self::META_ALIAS, true ) ) {
-			return array( 'id' => $id, 'status' => 'skip', 'msg' => 'mit einem anderen Bild zusammengeführt – zuerst unter Medien › Duplikate zurücknehmen' );
+			return array( 'id' => $id, 'status' => 'skip', 'msg' => __( 'mit einem anderen Bild zusammengeführt – zuerst unter Medien › Duplikate zurücknehmen', 'wp-webp-konverter' ) );
 		}
-		$e  = $log[ $id ];
+		if ( get_current_user_id() > 0 && ! current_user_can( 'edit_post', $id ) ) {
+			return array( 'id' => $id, 'status' => 'error', 'msg' => __( 'Keine Berechtigung', 'wp-webp-konverter' ) );
+		}
 		$up = wp_get_upload_dir();
+		$this->protect_backup_dir();
+		$old_files = (array) ( $e['old_files'] ?? array( $e['old_file'] ?? '' ) );
+		if ( ! self::upload_path( $e['new_file'] ?? '' ) || ! self::upload_path( $e['old_file'] ?? '' ) ) {
+			return array( 'id' => $id, 'status' => 'error', 'msg' => __( 'Ungültiger Sicherungspfad', 'wp-webp-konverter' ) );
+		}
+		// Vor jeder Aenderung pruefen: Sicherung muss fuer jede Datei da sein (oder das Original unberuehrt am Platz liegen).
+		foreach ( $old_files as $old_file ) {
+			$backup_file = self::upload_path( self::BACKUP_DIR . '/' . $old_file );
+			$original_file = self::upload_path( $old_file );
+			if ( ! $backup_file || ! $original_file || ( file_exists( $backup_file ) && file_exists( $original_file ) ) || ( ! file_exists( $backup_file ) && ! file_exists( $original_file ) ) ) {
+				return array( 'id' => $id, 'status' => 'error', 'msg' => __( 'Sicherung fehlt oder Zieldatei bereits vorhanden – nichts verändert', 'wp-webp-konverter' ) );
+			}
+		}
+		// Sicherungen zurueck; schlaegt eines fehl, alles wieder zurueck und abbrechen, bevor WebP-Dateien geloescht werden.
+		$restored = array();
+		foreach ( $old_files as $of ) {
+			$b = self::upload_path( self::BACKUP_DIR . '/' . $of );
+			$destination = self::upload_path( $of );
+			if ( ! file_exists( $b ) ) { continue; }
+			wp_mkdir_p( dirname( $destination ) );
+			if ( ! @rename( $b, $destination ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors
+				foreach ( $restored as $r ) { @rename( self::upload_path( $r ), self::upload_path( self::BACKUP_DIR . '/' . $r ) ); } // phpcs:ignore WordPress.PHP.NoSilencedErrors
+				return array( 'id' => $id, 'status' => 'error', 'msg' => __( 'Sicherung konnte nicht zurückgelegt werden – nichts verändert', 'wp-webp-konverter' ) );
+			}
+			$restored[] = $of;
+		}
 		// WebP-Dateien entfernen.
 		$new_meta = wp_get_attachment_metadata( $id );
-		$np       = $up['basedir'] . '/' . $e['new_file'];
+		$np       = self::upload_path( $e['new_file'] );
 		if ( file_exists( $np ) ) {
 			@unlink( $np );
 		}
 		if ( ! empty( $new_meta['sizes'] ) ) {
 			foreach ( $new_meta['sizes'] as $sz ) {
-				$sp = dirname( $np ) . '/' . $sz['file'];
-				if ( file_exists( $sp ) ) {
+				$sp = self::upload_path( trailingslashit( dirname( $e['new_file'] ) ) . sanitize_file_name( $sz['file'] ?? '' ) );
+				if ( $sp && file_exists( $sp ) && ! in_array( $sp, array_map( array( __CLASS__, 'upload_path' ), $old_files ), true ) ) {
 					@unlink( $sp );
 				}
 			}
 		}
-		// Sicherungen zurueck.
-		foreach ( (array) $e['old_files'] as $of ) {
-			$b = $up['basedir'] . '/' . self::BACKUP_DIR . '/' . $of;
-			if ( file_exists( $b ) ) {
-				wp_mkdir_p( dirname( $up['basedir'] . '/' . $of ) );
-				@rename( $b, $up['basedir'] . '/' . $of );
-			}
-		}
 		update_post_meta( $id, '_wp_attached_file', $e['old_file'] );
-		wp_update_post( array( 'ID' => $id, 'post_mime_type' => $e['old_mime'] ) );
-		if ( is_array( $e['old_meta'] ) && ! empty( $e['old_meta']['file'] ) ) {
+		wp_update_post( array( 'ID' => $id, 'post_mime_type' => $e['old_mime'] ?? 'image/jpeg' ) );
+		if ( is_array( $e['old_meta'] ?? null ) && ! empty( $e['old_meta']['file'] ) ) {
 			wp_update_attachment_metadata( $id, $e['old_meta'] );
 		} else {
 			wp_update_attachment_metadata( $id, wp_generate_attachment_metadata( $id, $up['basedir'] . '/' . $e['old_file'] ) );
 		}
-		$this->replace_urls( array_flip( (array) $e['map'] ) );
-		unset( $log[ $id ] );
-		update_option( self::OPT_LOG, $log, false );
+		$this->replace_urls( array_flip( (array) ( $e['map'] ?? array() ) ) );
+		update_post_meta( $id, '_royals_webp_undo', array( 'restored' => true ) );
 		delete_post_meta( $id, self::META_DONE );
 		delete_transient( 'royals_webp_analysis' );
 		return array( 'id' => $id, 'status' => 'ok', 'msg' => 'wiederhergestellt: ' . $e['old_file'] );
@@ -483,7 +616,7 @@ final class Royals_WebP_Converter {
 			return 0;
 		}
 		$map = array();
-		foreach ( (array) get_option( self::OPT_LOG, array() ) as $e ) {
+		foreach ( $this->all_log_entries() as $e ) {
 			foreach ( (array) ( $e['map'] ?? array() ) as $old => $new ) {
 				$map[ $old ] = $new;
 			}
@@ -578,6 +711,12 @@ final class Royals_WebP_Converter {
 	 * @return array|WP_Error { path, filesize, width, height }
 	 */
 	public function to_webp( $src, $dest, $quality ) {
+		$size = @getimagesize( $src ); // phpcs:ignore WordPress.PHP.NoSilencedErrors
+		if ( is_array( $size ) && isset( $size[0], $size[1] ) ) {
+			$required = (int) $size[0] * (int) $size[1] * 5 + 16 * MB_IN_BYTES;
+			$limit = wp_convert_hr_to_bytes( ini_get( 'memory_limit' ) );
+			if ( $limit > 0 && memory_get_usage( true ) + $required > $limit ) { return new WP_Error( 'royals_webp_memory', __( 'Nicht genügend Arbeitsspeicher für dieses Bild.', 'wp-webp-konverter' ) ); }
+		}
 		$mime = wp_check_filetype( $src, wp_get_mime_types() )['type'] ?? '';
 		if ( in_array( $mime, array( 'image/png', 'image/gif' ), true ) && function_exists( 'imagewebp' ) && function_exists( 'imagepalettetotruecolor' ) ) {
 			$im = 'image/gif' === $mime ? @imagecreatefromgif( $src ) : @imagecreatefrompng( $src ); // phpcs:ignore WordPress.PHP.NoSilencedErrors
@@ -590,7 +729,7 @@ final class Royals_WebP_Converter {
 				$h  = imagesy( $im );
 				if ( ! $ok || ! Royals_WebP_Uploads::valid_webp( $dest ) ) {
 					wp_delete_file( $dest );
-					return new WP_Error( 'webp', 'Palette-Bild konnte nicht gespeichert werden' );
+					return new WP_Error( 'webp', __( 'Palette-Bild konnte nicht gespeichert werden', 'wp-webp-konverter' ) );
 				}
 				return array( 'path' => $dest, 'filesize' => (int) filesize( $dest ), 'width' => $w, 'height' => $h );
 			}
@@ -606,17 +745,20 @@ final class Royals_WebP_Converter {
 		}
 		if ( ! Royals_WebP_Uploads::valid_webp( $r['path'] ) ) {
 			wp_delete_file( $r['path'] );
-			return new WP_Error( 'webp', 'WebP-Datei ist leer oder unlesbar' );
+			return new WP_Error( 'webp', __( 'WebP-Datei ist leer oder unlesbar', 'wp-webp-konverter' ) );
 		}
 		return array( 'path' => $r['path'], 'filesize' => (int) $r['filesize'], 'width' => (int) $r['width'], 'height' => (int) $r['height'] );
 	}
 
 	private function bytes_of( $path, $meta ) {
 		$b = file_exists( $path ) ? (int) filesize( $path ) : 0;
+		$uploads = wp_get_upload_dir();
+		$relative = ltrim( str_replace( wp_normalize_path( $uploads['basedir'] ), '', wp_normalize_path( $path ) ), '/' );
+		$relative_dir = dirname( $relative );
 		if ( ! empty( $meta['sizes'] ) ) {
 			foreach ( $meta['sizes'] as $sz ) {
-				$sp = dirname( $path ) . '/' . $sz['file'];
-				if ( file_exists( $sp ) ) {
+				$sp = self::upload_path( trailingslashit( '.' === $relative_dir ? '' : $relative_dir ) . sanitize_file_name( $sz['file'] ?? '' ) );
+				if ( $sp && file_exists( $sp ) ) {
 					$b += (int) filesize( $sp );
 				}
 			}
@@ -632,12 +774,41 @@ final class Royals_WebP_Converter {
 
 	/* ------------------------------------------------------------------ Ajax */
 
+	/** Sperre fuer schreibende Laeufe; true = erhalten. Veraltete Sperre (kein Herzschlag seit LOCK_TTL) wird uebernommen. */
+	public static function take_lock( $who ) {
+		$lock = array( 'user' => $who, 'time' => time() );
+		if ( ! add_option( self::LOCK_KEY, $lock, '', false ) ) {
+			$current = (array) get_option( self::LOCK_KEY, array() );
+			if ( ! empty( $current['time'] ) && time() - (int) $current['time'] <= self::LOCK_TTL ) { return false; }
+			delete_option( self::LOCK_KEY );
+			if ( ! add_option( self::LOCK_KEY, $lock, '', false ) ) { return false; }
+		}
+		set_transient( self::LOCK_KEY, $who, self::LOCK_TTL );
+		register_shutdown_function( function () { delete_transient( self::LOCK_KEY ); delete_option( self::LOCK_KEY ); } );
+		return true;
+	}
+
+	/** Sperre als lebendig markieren (lange Bilder, lange Schleifen). */
+	public static function heartbeat() {
+		$lock = get_option( self::LOCK_KEY );
+		if ( is_array( $lock ) ) {
+			$lock['time'] = time();
+			update_option( self::LOCK_KEY, $lock, false );
+			set_transient( self::LOCK_KEY, $lock['user'] ?? 0, self::LOCK_TTL );
+		}
+	}
+
 	private function ajax_guard() {
 		if ( ! current_user_can( self::cap() ) ) {
-			wp_send_json_error( 'Keine Berechtigung', 403 );
+			wp_send_json_error( __( 'Keine Berechtigung', 'wp-webp-konverter' ), 403 );
 		}
 		check_ajax_referer( self::NONCE, 'nonce' );
-		@set_time_limit( 120 );
+		$this->protect_backup_dir();
+		if ( ! self::take_lock( get_current_user_id() ) ) {
+			wp_send_json_error( __( 'Ein anderer Lauf ist bereits aktiv.', 'wp-webp-konverter' ), 409 );
+		}
+		$GLOBALS['royals_webp_run_started'] = microtime( true );
+		@set_time_limit( self::RUN_BUDGET + 5 ); // phpcs:ignore WordPress.PHP.NoSilencedErrors
 		if ( function_exists( 'wp_raise_memory_limit' ) ) {
 			wp_raise_memory_limit( 'image' );
 		}
@@ -649,6 +820,7 @@ final class Royals_WebP_Converter {
 		$ids = $this->next_ids( (int) $s['batch'] );
 		$out = array();
 		foreach ( $ids as $id ) {
+			if ( microtime( true ) - $GLOBALS['royals_webp_run_started'] >= self::RUN_BUDGET ) { break; }
 			$out[] = $this->convert( $id );
 		}
 		$remaining = count( $this->next_ids( 1 ) ) ? $this->count_remaining() : 0;
@@ -657,19 +829,25 @@ final class Royals_WebP_Converter {
 
 	public function ajax_restore() {
 		$this->ajax_guard();
-		// Zusammengefuehrte Kopien (Aliase) ueberspringen, sonst stuende der Lauf immer wieder bei denselben Eintraegen.
-		$ids = array_slice( $this->restorable_ids(), 0, 5 );
-		$out = array();
+		// Schon gescheiterte IDs (vom Browser gemerkt) ausschliessen, sonst kaeme dieselbe Gruppe immer wieder dran.
+		$exclude = isset( $_POST['exclude'] ) ? array_filter( array_map( 'absint', explode( ',', sanitize_text_field( wp_unslash( $_POST['exclude'] ) ) ) ) ) : array(); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- ajax_guard
+		$ids     = array_slice( $this->restorable_ids( $exclude ), 0, 5 );
+		$out     = array();
+		$failed  = array();
 		foreach ( $ids as $id ) {
-			$out[] = $this->restore( $id );
+			if ( microtime( true ) - $GLOBALS['royals_webp_run_started'] >= self::RUN_BUDGET ) { break; }
+			self::heartbeat();
+			$r = $this->restore( $id );
+			if ( 'ok' !== $r['status'] ) { $failed[] = $id; }
+			$out[] = $r;
 		}
-		wp_send_json_success( array( 'items' => $out, 'remaining' => count( $this->restorable_ids() ) ) );
+		wp_send_json_success( array( 'items' => $out, 'failed' => $failed, 'remaining' => count( $this->restorable_ids( array_merge( $exclude, $failed ) ) ) ) );
 	}
 
-	/** IDs im Umstellungs-Protokoll, die keine Aliase sind. */
-	private function restorable_ids() {
-		$ids = array_map( 'intval', array_keys( (array) get_option( self::OPT_LOG, array() ) ) );
-		return array_values( array_filter( $ids, function ( $id ) { return '' === (string) get_post_meta( $id, self::META_ALIAS, true ); } ) );
+	/** IDs im Umstellungs-Protokoll, die keine Aliase sind (ohne die ausgeschlossenen). */
+	public function restorable_ids( array $exclude = array() ) {
+		$ids = array_diff( $this->log_ids(), array_map( 'intval', $exclude ) );
+		return array_values( array_filter( $ids, function ( $id ) { return $this->log_entry( $id ) && '' === (string) get_post_meta( $id, self::META_ALIAS, true ); } ) );
 	}
 
 	public function ajax_analyze() {
@@ -687,6 +865,7 @@ final class Royals_WebP_Converter {
 		$ids   = $this->uploads->missing_ids( $limit, $after );
 		$out   = array();
 		foreach ( $ids as $id ) {
+			if ( microtime( true ) - $GLOBALS['royals_webp_run_started'] >= self::RUN_BUDGET ) { break; }
 			$r         = $this->uploads->fill_sizes( $id );
 			$r['file'] = (string) get_post_meta( $id, '_wp_attached_file', true );
 			$out[]     = $r;
@@ -711,6 +890,12 @@ final class Royals_WebP_Converter {
 			$haupt = dirname( __DIR__ ) . '/wp-webp-konverter.php';
 			wp_enqueue_style( 'wp-plg', plugins_url( 'assets/wp-plg.css', $haupt ), array(), self::VERSION );
 			wp_enqueue_style( 'rw-medien-optik', plugins_url( 'assets/medien-optik.css', $haupt ), array( 'wp-plg' ), self::VERSION . '.' . filemtime( dirname( __DIR__ ) . '/assets/medien-optik.css' ) );
+			if ( 'media_page_royals-duplikate' === $hook && class_exists( 'Royals_WebP_Duplicates' ) ) {
+				Royals_WebP_Duplicates::enqueue_assets();
+			}
+			if ( 'media_page_royals-webp' === $hook ) {
+				wp_enqueue_script( 'royals-webp-admin', plugins_url( 'assets/converter.js', $haupt ), array(), self::VERSION, true );
+			}
 		}
 	}
 
@@ -723,11 +908,11 @@ final class Royals_WebP_Converter {
 	/** Reiter „Bilder optimieren · Videos · Bild-Duplikate“ (gleiche Leiste auf allen drei Seiten). */
 	public static function tabs( $aktiv ) {
 		$eintraege = array(
-			'bilder' => array( 'Bilder optimieren', admin_url( 'upload.php?page=royals-webp' ) ),
-			'video'  => array( 'Videos', admin_url( 'upload.php?page=royals-webp&tab=video' ) ),
+			'bilder' => array( __( 'Bilder optimieren', 'wp-webp-konverter' ), admin_url( 'upload.php?page=royals-webp' ) ),
+			'video'  => array( __( 'Videos', 'wp-webp-konverter' ), admin_url( 'upload.php?page=royals-webp&tab=video' ) ),
 		);
 		if ( class_exists( 'Royals_WebP_Duplicates' ) ) {
-			$eintraege['dup'] = array( 'Bild-Duplikate', admin_url( 'upload.php?page=' . Royals_WebP_Duplicates::PAGE ) );
+			$eintraege['dup'] = array( __( 'Bild-Duplikate', 'wp-webp-konverter' ), admin_url( 'upload.php?page=' . Royals_WebP_Duplicates::PAGE ) );
 		}
 		echo '<nav class="rw-tabs" aria-label="Medien-Werkzeuge">';
 		foreach ( $eintraege as $k => $e ) {
@@ -737,7 +922,7 @@ final class Royals_WebP_Converter {
 	}
 
 	public function menu() {
-		add_media_page( 'Bilder optimieren', 'Bilder optimieren', self::cap(), 'royals-webp', array( $this, 'page' ) );
+		add_media_page( __( 'Bilder optimieren', 'wp-webp-konverter' ), __( 'Bilder optimieren', 'wp-webp-konverter' ), self::cap(), 'royals-webp', array( $this, 'page' ) );
 	}
 
 	public function page() {
@@ -753,42 +938,48 @@ final class Royals_WebP_Converter {
 			$sample = null;
 		}
 		$nonce  = wp_create_nonce( self::NONCE );
-		$log    = (array) get_option( self::OPT_LOG, array() );
+		$log    = $this->all_log_entries();
 		$saved  = 0;
 		foreach ( $log as $e ) {
-			$saved += max( 0, (int) $e['old_bytes'] - (int) $e['new_bytes'] );
+			$saved += max( 0, (int) ( $e['old_bytes'] ?? 0 ) - (int) ( $e['new_bytes'] ?? 0 ) );
 		}
 		$labels = Royals_WebP_Uploads::labels();
 		$sizes  = wp_get_registered_image_subsizes();
 		$tab    = isset( $_GET['tab'] ) && 'video' === sanitize_key( wp_unslash( $_GET['tab'] ) ) ? 'video' : 'bilder'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- nur Anzeige
 		$bilder = 'bilder' === $tab;
+		if ( $bilder ) {
+			wp_localize_script( 'royals-webp-admin', 'royalsWebp', array(
+				'ajax' => admin_url( 'admin-ajax.php' ), 'nonce' => $nonce,
+				'totals' => array( 'batch' => (int) $a['candidates'], 'restore' => count( $log ), 'sizes' => (int) $a['missing_sizes'] ),
+			) );
+		}
 		uasort( $sizes, function ( $x, $y ) { return ( $x['width'] ?: $x['height'] ) <=> ( $y['width'] ?: $y['height'] ); } );
 		?>
 		<div class="wrap royals-webp wp-plg">
-			<h1><?php echo $bilder ? 'Bilder optimieren' : 'Videos'; ?></h1>
+			<h1><?php echo esc_html( $bilder ? __( 'Bilder optimieren', 'wp-webp-konverter' ) : __( 'Videos', 'wp-webp-konverter' ) ); ?></h1>
 			<?php self::tabs( $tab ); ?>
 			<?php if ( ! $this->webp_supported() ) : ?>
-				<div class="notice notice-error"><p>Die PHP-Bildbibliothek (GD/Imagick) kann kein WebP schreiben. Konvertierung nicht möglich.</p></div>
+				<div class="notice notice-error"><p><?php esc_html_e( 'Die PHP-Bildbibliothek (GD/Imagick) kann kein WebP schreiben. Konvertierung nicht möglich.', 'wp-webp-konverter' ); ?></p></div>
 			<?php endif; ?>
 			<?php if ( isset( $_GET['saved'] ) ) : // phpcs:ignore ?>
-				<div class="notice notice-success is-dismissible"><p>Einstellungen gespeichert.</p></div>
+				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Einstellungen gespeichert.', 'wp-webp-konverter' ); ?></p></div>
 			<?php endif; ?>
 
 			<?php if ( $bilder ) : ?>
 			<?php $anteil = $a['total'] ? min( 100, round( 100 * ( $a['converted'] + max( 0, $a['total'] - $a['candidates'] - $a['converted'] ) ) / $a['total'], 1 ) ) : 100; ?>
 			<div class="rw-kacheln">
-				<div class="rw-kachel <?php echo $a['candidates'] ? 'warn' : 'ok'; ?>"><b><?php echo (int) ( $a['total'] - $a['candidates'] ); ?> / <?php echo (int) $a['total']; ?></b><span>Bilder als WebP</span></div>
-				<div class="rw-kachel"><b><?php echo esc_html( size_format( $a['bytes_total'] ) ); ?></b><span>Speicher (Original + Größen)</span></div>
-				<div class="rw-kachel <?php echo $a['candidates'] ? 'warn' : 'ok'; ?>"><b><?php echo (int) $a['candidates']; ?></b><span>warten auf Umstellung</span></div>
-				<div class="rw-kachel <?php echo $a['missing_sizes'] ? 'warn' : 'ok'; ?>"><b><?php echo (int) $a['missing_sizes']; ?></b><span>Bilder mit fehlenden Größen</span></div>
+				<div class="rw-kachel <?php echo $a['candidates'] ? 'warn' : 'ok'; ?>"><b><?php echo (int) ( $a['total'] - $a['candidates'] ); ?> / <?php echo (int) $a['total']; ?></b><span><?php esc_html_e( 'Bilder als WebP', 'wp-webp-konverter' ); ?></span></div>
+				<div class="rw-kachel"><b><?php echo esc_html( size_format( $a['bytes_total'] ) ); ?></b><span><?php esc_html_e( 'Speicher (Original + Größen)', 'wp-webp-konverter' ); ?></span></div>
+				<div class="rw-kachel <?php echo $a['candidates'] ? 'warn' : 'ok'; ?>"><b><?php echo (int) $a['candidates']; ?></b><span><?php esc_html_e( 'warten auf Umstellung', 'wp-webp-konverter' ); ?></span></div>
+				<div class="rw-kachel <?php echo $a['missing_sizes'] ? 'warn' : 'ok'; ?>"><b><?php echo (int) $a['missing_sizes']; ?></b><span><?php esc_html_e( 'Bilder mit fehlenden Größen', 'wp-webp-konverter' ); ?></span></div>
 			</div>
 
 			<div class="rw-karte">
-			<h2>Neue Uploads</h2>
-			<p style="max-width:760px">Jedes hochgeladene JPEG, PNG und unbewegte GIF wird sofort zu <strong>WebP mit Qualität <?php echo (int) $s['quality']; ?></strong>, die lange Kante auf höchstens <?php echo (int) Royals_WebP_Uploads::MAX_EDGE; ?> px begrenzt und Handyfotos richtig gedreht. Das Ausgangsformat wird nicht aufbewahrt. Bewegte GIFs und SVGs bleiben unverändert. In der Mediathek bleibt es <strong>ein Eintrag</strong>; diese Größen werden dazu angelegt und sind beim Einfügen unter „Größe“ bzw. im Bild-Block unter „Auflösung“ wählbar:</p>
-			<details><summary>Bildgrößen, die erzeugt werden</summary>
-			<table class="widefat striped" style="max-width:760px">
-				<thead><tr><th>Auswahl im Editor</th><th>Maße</th><th>Interner Name</th></tr></thead>
+			<h2><?php esc_html_e( 'Neue Uploads', 'wp-webp-konverter' ); ?></h2>
+			<p class="rw-max-760"><?php esc_html_e( 'Jedes hochgeladene JPEG, PNG und unbewegte GIF wird sofort zu', 'wp-webp-konverter' ); ?> <strong><?php esc_html_e( 'WebP mit Qualität', 'wp-webp-konverter' ); ?> <?php echo (int) $s['quality']; ?></strong><?php esc_html_e( ', die lange Kante auf höchstens', 'wp-webp-konverter' ); ?> <?php echo (int) Royals_WebP_Uploads::MAX_EDGE; ?> <?php esc_html_e( 'px begrenzt und Handyfotos richtig gedreht. Original behalten, nur kleinere WebP verwenden und PNG verlustfrei konvertieren lassen sich unten einstellen. Bewegte GIFs und SVGs bleiben unverändert. In der Mediathek bleibt es', 'wp-webp-konverter' ); ?> <strong><?php esc_html_e( 'ein Eintrag', 'wp-webp-konverter' ); ?></strong><?php esc_html_e( '; diese Größen werden dazu angelegt und sind beim Einfügen unter „Größe“ bzw. im Bild-Block unter „Auflösung“ wählbar:', 'wp-webp-konverter' ); ?></p>
+			<details><summary><?php esc_html_e( 'Bildgrößen, die erzeugt werden', 'wp-webp-konverter' ); ?></summary>
+			<table class="widefat striped rw-max-760">
+				<thead><tr><th><?php esc_html_e( 'Auswahl im Editor', 'wp-webp-konverter' ); ?></th><th><?php esc_html_e( 'Maße', 'wp-webp-konverter' ); ?></th><th><?php esc_html_e( 'Interner Name', 'wp-webp-konverter' ); ?></th></tr></thead>
 				<tbody>
 				<?php foreach ( $sizes as $name => $sz ) : ?>
 					<?php
@@ -798,42 +989,44 @@ final class Royals_WebP_Converter {
 					?>
 					<tr>
 						<td><?php echo esc_html( $labels[ $name ] ?? $name ); ?></td>
-						<td><?php echo esc_html( $sz['crop'] ? sprintf( '%d×%d (zugeschnitten)', $sz['width'], $sz['height'] ) : sprintf( 'bis %d px', max( $sz['width'], $sz['height'] ) ) ); ?></td>
+						<td><?php echo esc_html( $sz['crop'] ? sprintf( __( '%d×%d (zugeschnitten)', 'wp-webp-konverter' ), $sz['width'], $sz['height'] ) : sprintf( __( 'bis %d px', 'wp-webp-konverter' ), max( $sz['width'], $sz['height'] ) ) ); ?></td>
 						<td><code><?php echo esc_html( $name ); ?></code></td>
 					</tr>
 				<?php endforeach; ?>
-				<tr><td><?php echo esc_html( $labels['full'] ); ?></td><td>bis <?php echo (int) Royals_WebP_Uploads::MAX_EDGE; ?> px</td><td><code>full</code></td></tr>
+				<tr><td><?php echo esc_html( $labels['full'] ); ?></td><td><?php esc_html_e( 'bis', 'wp-webp-konverter' ); ?> <?php echo (int) Royals_WebP_Uploads::MAX_EDGE; ?> px</td><td><code>full</code></td></tr>
 				</tbody>
 			</table>
-			<p class="description">Nicht mehr erzeugt: <?php echo esc_html( implode( ', ', Royals_WebP_Uploads::DROPPED_SIZES ) ); ?> (liegt zwischen „Breitbild“ und „Original“). Die Liste aller Größen eines Bildes steht in den Dateidetails unter „Bildgrößen“.</p>
+			<p class="description"><?php esc_html_e( 'Nicht mehr erzeugt:', 'wp-webp-konverter' ); ?> <?php echo esc_html( implode( ', ', Royals_WebP_Uploads::DROPPED_SIZES ) ); ?> <?php esc_html_e( '(liegt zwischen „Breitbild“ und „Original“). Die Liste aller Größen eines Bildes steht in den Dateidetails unter „Bildgrößen“.', 'wp-webp-konverter' ); ?></p>
 			</details>
-			<p style="max-width:760px">Videos werden beim Hochladen im Browser verkleinert – Einstellungen und vorhandene Videos im Reiter <a href="<?php echo esc_url( admin_url( 'upload.php?page=royals-webp&tab=video' ) ); ?>">Videos</a>.</p>
+			<p class="rw-max-760"><?php esc_html_e( 'Videos werden beim Hochladen im Browser verkleinert – Einstellungen und vorhandene Videos im Reiter', 'wp-webp-konverter' ); ?> <a href="<?php echo esc_url( admin_url( 'upload.php?page=royals-webp&tab=video' ) ); ?>"><?php esc_html_e( 'Videos', 'wp-webp-konverter' ); ?></a>.</p>
 			</div>
 
 			<div class="rw-karte">
-			<h2>Analyse <small style="font-weight:normal">(Stand <?php echo esc_html( wp_date( 'H:i', $a['time'] ) ); ?> Uhr)</small> <button type="button" class="button" id="rw-analyze">Neu analysieren</button></h2>
-			<div class="rw-balken" role="img" aria-label="<?php echo esc_attr( $anteil . ' Prozent als WebP' ); ?>"><i style="width:<?php echo esc_attr( $anteil ); ?>%"></i></div>
-			<table class="widefat striped" style="max-width:760px">
-				<thead><tr><th>Typ</th><th>Bilder</th><th>Speicher (Original + Größen)</th></tr></thead>
+			<h2><?php esc_html_e( 'Analyse', 'wp-webp-konverter' ); ?> <small class="rw-normal"><?php esc_html_e( '(Stand', 'wp-webp-konverter' ); ?> <?php echo esc_html( wp_date( 'H:i', $a['time'] ) ); ?> <?php esc_html_e( 'Uhr)', 'wp-webp-konverter' ); ?></small> <button type="button" class="button" id="rw-analyze"><?php esc_html_e( 'Neu analysieren', 'wp-webp-konverter' ); ?></button></h2>
+			<div class="rw-balken" role="progressbar" aria-label="<?php echo esc_attr__( 'Bilder als WebP', 'wp-webp-konverter' ); ?>" aria-valuemin="0" aria-valuemax="100" aria-valuenow="<?php echo esc_attr( $anteil ); ?>"><i style="width:<?php echo esc_attr( $anteil ); ?>%"></i></div>
+			<table class="widefat striped rw-max-760">
+				<thead><tr><th><?php esc_html_e( 'Typ', 'wp-webp-konverter' ); ?></th><th><?php esc_html_e( 'Bilder', 'wp-webp-konverter' ); ?></th><th><?php esc_html_e( 'Speicher (Original + Größen)', 'wp-webp-konverter' ); ?></th></tr></thead>
 				<tbody>
 				<?php foreach ( $a['types'] as $mime => $t ) : ?>
 					<tr><td><?php echo esc_html( $mime ); ?></td><td><?php echo (int) $t['count']; ?></td><td><?php echo esc_html( size_format( $t['bytes'] ) ); ?></td></tr>
 				<?php endforeach; ?>
-				<tr><th>Gesamt</th><th><?php echo (int) $a['total']; ?></th><th><?php echo esc_html( size_format( $a['bytes_total'] ) ); ?></th></tr>
+				<tr><th><?php esc_html_e( 'Gesamt', 'wp-webp-konverter' ); ?></th><th><?php echo (int) $a['total']; ?></th><th><?php echo esc_html( size_format( $a['bytes_total'] ) ); ?></th></tr>
 				</tbody>
 			</table>
 			<p>
-				<strong><?php echo (int) $a['candidates']; ?> Bilder</strong> (JPEG/PNG/unbewegte GIFs, <?php echo esc_html( size_format( $a['candidate_bytes'] ) ); ?>) können nach WebP umgestellt werden.
-				<?php echo (int) $a['converted']; ?> sind bereits umgestellt<?php echo $saved ? ' (gespart: ' . esc_html( size_format( $saved ) ) . ')' : ''; ?>,
-				<?php echo (int) $a['missing']; ?> Anhänge ohne Datei, <strong><?php echo (int) $a['missing_sizes']; ?> Bilder mit fehlenden Größen</strong>.
+				<strong><?php echo (int) $a['candidates']; ?> <?php esc_html_e( 'Bilder', 'wp-webp-konverter' ); ?></strong> <?php esc_html_e( '(JPEG/PNG/unbewegte GIFs,', 'wp-webp-konverter' ); ?> <?php echo esc_html( size_format( $a['candidate_bytes'] ) ); ?><?php esc_html_e( ') können nach WebP umgestellt werden.', 'wp-webp-konverter' ); ?>
+
+				<?php echo (int) $a['converted']; ?> <?php esc_html_e( 'sind bereits umgestellt', 'wp-webp-konverter' ); ?><?php echo $saved ? ' (gespart: ' . esc_html( size_format( $saved ) ) . ')' : ''; ?>,
+				<?php echo (int) $a['missing']; ?> <?php esc_html_e( 'Anhänge ohne Datei,', 'wp-webp-konverter' ); ?> <strong><?php echo (int) $a['missing_sizes']; ?> <?php esc_html_e( 'Bilder mit fehlenden Größen', 'wp-webp-konverter' ); ?></strong>.
 				<?php if ( $sample ) : ?>
-					<br>Testlauf mit den <?php echo (int) $sample['n']; ?> größten Bildern bei Qualität <?php echo (int) $s['quality']; ?>: <strong><?php echo esc_html( round( $sample['ratio'] * 100 ) ); ?> % kleiner</strong>
-					(<?php echo esc_html( size_format( $sample['in'] ) ); ?> → <?php echo esc_html( size_format( $sample['out'] ) ); ?>). Hochgerechnet auf alle Kandidaten etwa <strong><?php echo esc_html( size_format( $a['candidate_bytes'] * $sample['ratio'] ) ); ?></strong> Ersparnis.
+					<br><?php esc_html_e( 'Testlauf mit den', 'wp-webp-konverter' ); ?> <?php echo (int) $sample['n']; ?> <?php esc_html_e( 'größten Bildern bei Qualität', 'wp-webp-konverter' ); ?> <?php echo (int) $s['quality']; ?>: <strong><?php echo esc_html( round( $sample['ratio'] * 100 ) ); ?> <?php esc_html_e( '% kleiner', 'wp-webp-konverter' ); ?></strong>
+					(<?php echo esc_html( size_format( $sample['in'] ) ); ?> → <?php echo esc_html( size_format( $sample['out'] ) ); ?><?php esc_html_e( '). Hochgerechnet auf alle Kandidaten etwa', 'wp-webp-konverter' ); ?> <strong><?php echo esc_html( size_format( $a['candidate_bytes'] * $sample['ratio'] ) ); ?></strong> <?php esc_html_e( 'Ersparnis.', 'wp-webp-konverter' ); ?>
+
 				<?php endif; ?>
 			</p>
 			<?php if ( $a['largest'] ) : ?>
-			<details><summary>Die 15 größten Kandidaten</summary>
-				<table class="widefat striped" style="max-width:760px"><tbody>
+			<details><summary><?php esc_html_e( 'Die 15 größten Kandidaten', 'wp-webp-konverter' ); ?></summary>
+				<table class="widefat striped rw-max-760"><tbody>
 				<?php foreach ( $a['largest'] as $l ) : ?>
 					<tr><td><a href="<?php echo esc_url( get_edit_post_link( $l['id'] ) ); ?>"><?php echo esc_html( $l['file'] ); ?></a></td><td><?php echo esc_html( size_format( $l['bytes'] ) ); ?></td></tr>
 				<?php endforeach; ?>
@@ -843,73 +1036,43 @@ final class Royals_WebP_Converter {
 			</div>
 
 			<div class="rw-karte">
-			<h2>Einstellungen</h2>
+			<h2><?php esc_html_e( 'Einstellungen', 'wp-webp-konverter' ); ?></h2>
 			<form method="post">
 				<?php wp_nonce_field( self::NONCE ); ?>
-				<table class="form-table" style="max-width:760px">
-					<tr><th><label for="quality">Qualität</label></th><td><input type="range" id="quality" name="quality" min="50" max="100" value="<?php echo (int) $s['quality']; ?>" oninput="document.getElementById('rw-q').textContent=this.value"> <strong id="rw-q"><?php echo (int) $s['quality']; ?></strong><p class="description">Gilt für neue Uploads, alle Bildgrößen und das Umstellen. 90 = Standard, sichtbar verlustfrei. 85 spart rund ein Viertel mehr, 95+ bringt kaum noch sichtbaren Gewinn.</p></td></tr>
-					<tr><th>Nur wenn kleiner</th><td><label><input type="checkbox" name="only_smaller" value="1" <?php checked( $s['only_smaller'] ); ?>> Beim Umstellen des Bestands das Original behalten, wenn das WebP nicht kleiner wird</label></td></tr>
-					<tr><th><label for="batch">Bilder je Durchgang</label></th><td><input type="number" id="batch" name="batch" min="1" max="10" value="<?php echo (int) $s['batch']; ?>" class="small-text"><p class="description">Bei Zeitüberschreitungen kleiner stellen.</p></td></tr>
+				<table class="form-table rw-max-760">
+					<tr><th><label for="quality"><?php esc_html_e( 'Qualität', 'wp-webp-konverter' ); ?></label></th><td><input type="range" id="quality" name="quality" min="50" max="100" value="<?php echo (int) $s['quality']; ?>"> <strong id="rw-q"><?php echo (int) $s['quality']; ?></strong><p class="description"><?php esc_html_e( 'Gilt für neue Uploads, alle Bildgrößen und das Umstellen. 90 = Standard. 85 spart rund ein Viertel mehr, 95+ bringt kaum noch sichtbaren Gewinn.', 'wp-webp-konverter' ); ?></p></td></tr>
+					<tr><th><?php esc_html_e( 'Nur wenn kleiner', 'wp-webp-konverter' ); ?></th><td><label><input type="checkbox" name="only_smaller" value="1" <?php checked( $s['only_smaller'] ); ?>> <?php esc_html_e( 'Beim Umstellen des Bestands das Original behalten, wenn das WebP nicht kleiner wird', 'wp-webp-konverter' ); ?></label></td></tr>
+					<tr><th><?php esc_html_e( 'Uploads', 'wp-webp-konverter' ); ?></th><td><label><input type="checkbox" name="keep_original" value="1" <?php checked( $s['keep_original'] ); ?>> <?php esc_html_e( 'Originale neuer Uploads in der Sicherung behalten', 'wp-webp-konverter' ); ?></label><br><label><input type="checkbox" name="upload_only_smaller" value="1" <?php checked( $s['upload_only_smaller'] ); ?>> <?php esc_html_e( 'Upload nur ersetzen, wenn WebP kleiner ist', 'wp-webp-konverter' ); ?></label><br><label><input type="checkbox" name="upload_lossless" value="1" <?php checked( $s['upload_lossless'] ); ?>> <?php esc_html_e( 'PNG mit Imagick verlustfrei als WebP speichern', 'wp-webp-konverter' ); ?></label></td></tr>
+					<tr><th><?php esc_html_e( 'Deinstallation', 'wp-webp-konverter' ); ?></th><td><label><input type="checkbox" name="delete_backups_on_uninstall" value="1" <?php checked( get_option( 'royals_webp_delete_backups_on_uninstall', 0 ) ); ?>> <?php esc_html_e( 'Sicherungen bei Deinstallation löschen', 'wp-webp-konverter' ); ?></label></td></tr>
+					<tr><th><label for="batch"><?php esc_html_e( 'Bilder je Durchgang', 'wp-webp-konverter' ); ?></label></th><td><input type="number" id="batch" name="batch" min="1" max="10" value="<?php echo (int) $s['batch']; ?>" class="small-text"><p class="description"><?php esc_html_e( 'Bei Zeitüberschreitungen kleiner stellen.', 'wp-webp-konverter' ); ?></p></td></tr>
 				</table>
-				<p><button class="button" name="royals_webp_save" value="1">Einstellungen speichern</button></p>
+				<p><button class="button" name="royals_webp_save" value="1"><?php esc_html_e( 'Einstellungen speichern', 'wp-webp-konverter' ); ?></button></p>
 			</form>
 			</div>
 
 			<div class="rw-karte">
-			<h2>Bestand umstellen</h2>
-			<p style="max-width:760px">Original und alle Bildgrößen werden als WebP neu geschrieben, die Bild-Adressen in Beiträgen, Seiten, Metadaten und Optionen angepasst. Die Originale wandern nach <code>uploads/<?php echo esc_html( self::BACKUP_DIR ); ?>/</code> und lassen sich jederzeit zurückholen. Bilder, die schon WebP sind, werden nicht erneut komprimiert.</p>
+			<h2><?php esc_html_e( 'Bestand umstellen', 'wp-webp-konverter' ); ?></h2>
+			<p class="rw-max-760"><?php esc_html_e( 'Original und alle Bildgrößen werden als WebP neu geschrieben, die Bild-Adressen in Beiträgen, Seiten, Metadaten und Optionen angepasst. Die Originale wandern nach', 'wp-webp-konverter' ); ?> <code><?php esc_html_e( 'uploads/', 'wp-webp-konverter' ); ?><?php echo esc_html( self::BACKUP_DIR ); ?>/</code> <?php esc_html_e( 'und lassen sich jederzeit zurückholen. Bilder, die schon WebP sind, werden nicht erneut komprimiert.', 'wp-webp-konverter' ); ?></p>
+			<p class="notice notice-info inline rw-max-760"><strong><?php esc_html_e( 'Nginx-Hinweis:', 'wp-webp-konverter' ); ?></strong> <?php esc_html_e( 'Nginx wertet .htaccess nicht aus. Sperre uploads/royals-webp-backup daher zusätzlich in der Serverkonfiguration.', 'wp-webp-konverter' ); ?></p>
 			<p>
-				<button type="button" class="button button-primary button-hero" id="rw-start" <?php disabled( ! $this->webp_supported() || ! $a['candidates'] ); ?>>Alle <?php echo (int) $a['candidates']; ?> Bilder nach WebP umstellen</button>
-				<button type="button" class="button button-hero" id="rw-restore" <?php disabled( ! $log ); ?>>Alle <?php echo count( $log ); ?> wiederherstellen</button>
+				<button type="button" class="button button-primary button-hero" id="rw-start" <?php disabled( ! $this->webp_supported() || ! $a['candidates'] ); ?>><?php esc_html_e( 'Alle', 'wp-webp-konverter' ); ?> <?php echo (int) $a['candidates']; ?> <?php esc_html_e( 'Bilder nach WebP umstellen', 'wp-webp-konverter' ); ?></button>
+				<button type="button" class="button button-hero" id="rw-restore" <?php disabled( ! $log ); ?>><?php esc_html_e( 'Alle', 'wp-webp-konverter' ); ?> <?php echo count( $log ); ?> <?php esc_html_e( 'wiederherstellen', 'wp-webp-konverter' ); ?></button>
 			</p>
 			</div>
 
 			<div class="rw-karte">
-			<h2>Fehlende Größen nachziehen</h2>
-			<p style="max-width:760px">Erzeugt bei älteren Bildern die Größen, die noch nie angelegt wurden oder deren Datei fehlt – aus dem vorhandenen Original, ohne die bestehenden Dateien anzufassen. Bilder, deren Original fehlt, werden übersprungen.</p>
-			<p><button type="button" class="button button-hero" id="rw-sizes" <?php disabled( ! $a['missing_sizes'] ); ?>>Bei <?php echo (int) $a['missing_sizes']; ?> Bildern Größen ergänzen</button>
-				<button type="button" class="button button-hero" id="rw-stop" disabled>Stopp</button></p>
-			<div id="rw-progress" style="display:none;max-width:760px"><div style="background:#e3e3e3;border-radius:3px;height:18px;overflow:hidden"><div id="rw-bar" style="background:#e3001b;height:100%;width:0"></div></div><p id="rw-status" style="margin:6px 0"></p></div>
-			<pre id="rw-log" style="max-width:760px;max-height:320px;overflow:auto;background:#fff;border:1px solid #e3e3e3;padding:10px;display:none"></pre>
+			<h2><?php esc_html_e( 'Fehlende Größen nachziehen', 'wp-webp-konverter' ); ?></h2>
+			<p class="rw-max-760"><?php esc_html_e( 'Erzeugt bei älteren Bildern die Größen, die noch nie angelegt wurden oder deren Datei fehlt – aus dem vorhandenen Original, ohne die bestehenden Dateien anzufassen. Bilder, deren Original fehlt, werden übersprungen.', 'wp-webp-konverter' ); ?></p>
+			<p><button type="button" class="button button-hero" id="rw-sizes" <?php disabled( ! $a['missing_sizes'] ); ?>><?php esc_html_e( 'Bei', 'wp-webp-konverter' ); ?> <?php echo (int) $a['missing_sizes']; ?> <?php esc_html_e( 'Bildern Größen ergänzen', 'wp-webp-konverter' ); ?></button>
+				<button type="button" class="button button-hero" id="rw-stop" disabled><?php esc_html_e( 'Stopp', 'wp-webp-konverter' ); ?></button></p>
+			<div id="rw-progress" class="rw-progress" hidden><div class="rw-progress-track"><div id="rw-bar" class="rw-progress-bar" role="progressbar" aria-label="<?php echo esc_attr__( 'Fortschritt', 'wp-webp-konverter' ); ?>" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div></div><p id="rw-status" class="rw-status" aria-live="polite"></p></div>
+			<pre id="rw-log" class="rw-log" hidden></pre>
 			</div>
 			<?php else : ?>
 				<?php Royals_WebP_Videos::instance()->section(); ?>
 			<?php endif; ?>
 			<?php self::fuss(); ?>
 		</div>
-		<?php if ( $bilder ) : ?>
-		<script>
-		(function(){
-			var ajax = <?php echo wp_json_encode( admin_url( 'admin-ajax.php' ) ); ?>, nonce = <?php echo wp_json_encode( $nonce ); ?>;
-			var actions = { batch: 'royals_webp_batch', restore: 'royals_webp_restore', sizes: 'royals_webp_sizes' };
-			var totals = { batch: <?php echo (int) $a['candidates']; ?>, restore: <?php echo count( $log ); ?>, sizes: <?php echo (int) $a['missing_sizes']; ?> };
-			var done = 0, running = false, mode = 'batch', cursor = 0;
-			var $ = function(id){ return document.getElementById(id); };
-			var buttons = ['rw-start','rw-restore','rw-sizes'];
-			function log(t){ var el=$('rw-log'); el.style.display='block'; el.textContent += t + "\n"; el.scrollTop = el.scrollHeight; }
-			function post(action, extra){ var fd=new FormData(); fd.append('action',action); fd.append('nonce',nonce); Object.keys(extra||{}).forEach(function(k){ fd.append(k, extra[k]); }); return fetch(ajax,{method:'POST',credentials:'same-origin',body:fd}).then(function(r){ return r.json(); }); }
-			function step(){
-				if(!running) return;
-				post(actions[mode], { after: cursor }).then(function(d){
-					if(!d.success){ log('Fehler: ' + (d.data||'unbekannt')); stop(); return; }
-					d.data.items.forEach(function(i){ done++; log('#' + i.id + ' ' + (i.file||'') + ' – ' + i.status + (i.msg?': '+i.msg:'')); });
-					if (d.data.cursor) { cursor = d.data.cursor; }
-					var rem = 'remaining' in d.data ? d.data.remaining : (d.data.more ? Math.max(1, totals[mode] - done) : 0), all = done + rem;
-					$('rw-bar').style.width = (all ? Math.round(done/all*100) : 100) + '%';
-					$('rw-status').textContent = done + ' erledigt, ' + rem + ' offen';
-					if(rem > 0 && d.data.items.length) { step(); } else { log('Fertig.'); stop(true); }
-				}).catch(function(e){ log('Netzwerkfehler: ' + e); stop(); });
-			}
-			function start(m){ mode=m; running=true; done=0; cursor=0; $('rw-progress').style.display='block'; buttons.forEach(function(b){ $(b).disabled=true; }); $('rw-stop').disabled=false; log({batch:'Starte Umstellung …',restore:'Starte Wiederherstellung …',sizes:'Ergänze fehlende Größen …'}[m]); step(); }
-			function stop(reload){ running=false; $('rw-stop').disabled=true; if(reload){ setTimeout(function(){ location.reload(); }, 1500); } else { buttons.forEach(function(b){ $(b).disabled=false; }); } }
-			$('rw-start').addEventListener('click', function(){ if(confirm('Alle JPEG/PNG-Bilder und unbewegten GIFs nach WebP umstellen? Originale werden gesichert.')) start('batch'); });
-			$('rw-restore').addEventListener('click', function(){ if(confirm('Alle umgestellten Bilder aus der Sicherung wiederherstellen?')) start('restore'); });
-			$('rw-sizes').addEventListener('click', function(){ start('sizes'); });
-			$('rw-stop').addEventListener('click', function(){ log('Gestoppt – Fortsetzen jederzeit mit dem jeweiligen Knopf.'); stop(); });
-			$('rw-analyze').addEventListener('click', function(){ this.disabled=true; post('royals_webp_analyze').then(function(){ location.reload(); }); });
-		})();
-		</script>
-		<?php endif; ?>
 		<?php
 	}
 
@@ -921,6 +1084,12 @@ final class Royals_WebP_Converter {
 	public function cli( $args, $assoc ) {
 		$cmd   = $args[0] ?? 'analyze';
 		$limit = isset( $assoc['limit'] ) ? (int) $assoc['limit'] : 0;
+		$started = microtime( true );
+		if ( in_array( $cmd, array( 'convert', 'restore', 'sizes' ), true ) ) {
+			@set_time_limit( self::RUN_BUDGET + 5 ); // phpcs:ignore WordPress.PHP.NoSilencedErrors
+			if ( ! self::take_lock( 'cli' ) ) { WP_CLI::error( 'Ein anderer WebP-Lauf ist bereits aktiv.' ); }
+			$this->protect_backup_dir();
+		}
 		if ( 'analyze' === $cmd ) {
 			$a = $this->analyze( true );
 			foreach ( $a['types'] as $m => $t ) {
@@ -936,11 +1105,13 @@ final class Royals_WebP_Converter {
 		if ( 'convert' === $cmd ) {
 			$n = 0;
 			while ( true ) {
+				if ( microtime( true ) - $started >= self::RUN_BUDGET ) { break; }
 				$ids = $this->next_ids( 5 );
 				if ( ! $ids ) {
 					break;
 				}
 				foreach ( $ids as $id ) {
+					if ( microtime( true ) - $started >= self::RUN_BUDGET ) { break 2; }
 					$r = $this->convert( $id );
 					WP_CLI::log( sprintf( '#%d %s – %s %s', $r['id'], $r['file'], $r['status'], $r['msg'] ) );
 					$n++;
@@ -954,9 +1125,10 @@ final class Royals_WebP_Converter {
 			return;
 		}
 		if ( 'restore' === $cmd ) {
-			$log = (array) get_option( self::OPT_LOG, array() );
+			$log = $this->all_log_entries();
 			$n   = 0;
 			foreach ( array_keys( $log ) as $id ) {
+				if ( microtime( true ) - $started >= self::RUN_BUDGET ) { break; }
 				$r = $this->restore( $id );
 				WP_CLI::log( sprintf( '#%d %s %s', $r['id'], $r['status'], $r['msg'] ) );
 				$n++;
@@ -978,6 +1150,7 @@ final class Royals_WebP_Converter {
 			}
 			$ok = 0;
 			foreach ( $ids as $id ) {
+				if ( microtime( true ) - $started >= self::RUN_BUDGET ) { break; }
 				$r = $this->uploads->fill_sizes( $id );
 				$ok += 'ok' === $r['status'] ? 1 : 0;
 				WP_CLI::log( sprintf( '#%d %s %s', $r['id'], $r['status'], $r['msg'] ) );

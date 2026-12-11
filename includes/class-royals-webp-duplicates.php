@@ -741,20 +741,21 @@ final class Royals_WebP_Duplicates {
 	 * @return array { status, msg }
 	 */
 	public function merge( $keep, $dup ) {
+		$this->conv->protect_backup_dir( true );
 		global $wpdb;
 		$keep = (int) $keep;
 		$dup  = (int) $dup;
 		$res  = array( 'id' => $dup, 'keep' => $keep, 'status' => 'error', 'msg' => '' );
 		if ( $keep === $dup || 'attachment' !== get_post_type( $keep ) || 'attachment' !== get_post_type( $dup ) || ! wp_attachment_is_image( $keep ) || ! wp_attachment_is_image( $dup ) ) {
-			$res['msg'] = 'ungültige Auswahl';
+			$res['msg'] = __( 'ungültige Auswahl', 'wp-webp-konverter' );
 			return $res;
 		}
 		if ( $this->is_alias( $keep ) || $this->is_alias( $dup ) ) {
-			$res['msg'] = 'bereits zusammengeführt';
+			$res['msg'] = __( 'bereits zusammengeführt', 'wp-webp-konverter' );
 			return $res;
 		}
 		if ( get_post_meta( $dup, self::META_ALIASES, true ) ) {
-			$res['msg'] = 'die Kopie ist selbst Ziel einer Zusammenführung – zuerst dort zurücknehmen';
+			$res['msg'] = __( 'die Kopie ist selbst Ziel einer Zusammenführung – zuerst dort zurücknehmen', 'wp-webp-konverter' );
 			return $res;
 		}
 		$up     = wp_get_upload_dir();
@@ -762,8 +763,9 @@ final class Royals_WebP_Duplicates {
 		$k_rel  = (string) get_post_meta( $keep, '_wp_attached_file', true );
 		$d_meta = wp_get_attachment_metadata( $dup );
 		$k_meta = wp_get_attachment_metadata( $keep );
-		if ( '' === $k_rel || ! file_exists( $up['basedir'] . '/' . $k_rel ) || ! is_array( $k_meta ) ) {
-			$res['msg'] = 'Datei des behaltenen Eintrags fehlt';
+		$keeper_path = Royals_WebP_Converter::upload_path( $k_rel );
+		if ( ! $keeper_path || ! file_exists( $keeper_path ) || ! is_array( $k_meta ) ) {
+			$res['msg'] = __( 'Datei des behaltenen Eintrags fehlt', 'wp-webp-konverter' );
 			return $res;
 		}
 		$d_meta = is_array( $d_meta ) ? $d_meta : array();
@@ -802,9 +804,10 @@ final class Royals_WebP_Duplicates {
 			if ( isset( $k_files[ $rel ] ) || $this->file_shared( $rel, $dup ) ) {
 				continue;
 			}
-			$src = $up['basedir'] . '/' . $rel;
-			$dst = $up['basedir'] . '/' . Royals_WebP_Converter::BACKUP_DIR . '/' . self::BACKUP_SUB . '/' . $rel;
-			if ( file_exists( $src ) && wp_mkdir_p( dirname( $dst ) ) && @rename( $src, $dst ) ) { // phpcs:ignore
+			$src = Royals_WebP_Converter::upload_path( $rel );
+			$dst = Royals_WebP_Converter::upload_path( Royals_WebP_Converter::BACKUP_DIR . '/' . self::BACKUP_SUB . '/' . $rel );
+			if ( ! $src || ! $dst ) { continue; }
+			if ( file_exists( $src ) && ! file_exists( $dst ) && wp_mkdir_p( dirname( $dst ) ) && @rename( $src, $dst ) ) { // phpcs:ignore
 				$moved[] = $rel;
 			}
 		}
@@ -834,7 +837,7 @@ final class Royals_WebP_Duplicates {
 		wp_cache_flush();
 
 		$res['status'] = 'ok';
-		$res['msg']    = sprintf( '→ #%d, %d Adressen und %d ID-Verweise umgestellt, %d Dateien gesichert', $keep, $urls, $ids, count( $moved ) );
+		$res['msg']    = sprintf( __( '→ #%d, %d Adressen und %d ID-Verweise umgestellt, %d Dateien gesichert', 'wp-webp-konverter' ), $keep, $urls, $ids, count( $moved ) );
 		return $res;
 	}
 
@@ -863,11 +866,12 @@ final class Royals_WebP_Duplicates {
 	 * @return array { status, msg }
 	 */
 	public function undo( $dup ) {
+		$this->conv->protect_backup_dir( true );
 		global $wpdb;
 		$dup = (int) $dup;
 		$log = get_post_meta( $dup, self::META_LOG, true );
 		if ( ! is_array( $log ) || empty( $log['keep'] ) ) {
-			return array( 'id' => $dup, 'status' => 'skip', 'msg' => 'kein Protokoll' );
+			return array( 'id' => $dup, 'status' => 'skip', 'msg' => __( 'kein Protokoll', 'wp-webp-konverter' ) );
 		}
 		$keep     = (int) $log['keep'];
 		$exact    = 0;
@@ -914,8 +918,9 @@ final class Royals_WebP_Duplicates {
 		$up      = wp_get_upload_dir();
 		$missing = 0;
 		foreach ( (array) $log['moved'] as $rel ) {
-			$src = $up['basedir'] . '/' . Royals_WebP_Converter::BACKUP_DIR . '/' . self::BACKUP_SUB . '/' . $rel;
-			$dst = $up['basedir'] . '/' . $rel;
+			$src = Royals_WebP_Converter::upload_path( Royals_WebP_Converter::BACKUP_DIR . '/' . self::BACKUP_SUB . '/' . $rel );
+			$dst = Royals_WebP_Converter::upload_path( $rel );
+			if ( ! $src || ! $dst ) { $missing++; continue; }
 			if ( file_exists( $src ) && ! file_exists( $dst ) && wp_mkdir_p( dirname( $dst ) ) ) {
 				@rename( $src, $dst ); // phpcs:ignore
 			} elseif ( ! file_exists( $dst ) ) {
@@ -938,7 +943,7 @@ final class Royals_WebP_Duplicates {
 		return array(
 			'id'     => $dup,
 			'status' => 'ok',
-			'msg'    => sprintf( 'zurückgenommen, %d Stellen wiederhergestellt', $exact ) . ( $conflict ? sprintf( ', %d seitdem bearbeitete Stellen zeigen weiter auf #%d', $conflict, $keep ) : '' ) . ( $missing ? sprintf( ', %d Dateien fehlen in der Sicherung', $missing ) : '' ),
+			'msg'    => sprintf( __( 'zurückgenommen, %d Stellen wiederhergestellt', 'wp-webp-konverter' ), $exact ) . ( $conflict ? sprintf( __( ', %d seitdem bearbeitete Stellen zeigen weiter auf #%d', 'wp-webp-konverter' ), $conflict, $keep ) : '' ) . ( $missing ? sprintf( __( ', %d Dateien fehlen in der Sicherung', 'wp-webp-konverter' ), $missing ) : '' ),
 		);
 	}
 
@@ -1013,18 +1018,20 @@ final class Royals_WebP_Duplicates {
 		$up  = wp_get_upload_dir();
 		$rel = (string) get_post_meta( $keep, '_wp_attached_file', true );
 		foreach ( $this->files_of( $rel, (array) wp_get_attachment_metadata( $keep, true ) ) as $f ) {
-			$this->protect[] = wp_normalize_path( $up['basedir'] . '/' . $f );
+			$protected_file = Royals_WebP_Converter::upload_path( $f );
+			if ( $protected_file ) { $this->protect[] = wp_normalize_path( $protected_file ); }
 		}
 		// Auch die Datei, auf die der Alias zeigt (falls K inzwischen eine andere hat).
 		$own = (string) get_post_meta( $post_id, '_wp_attached_file', true );
 		foreach ( $this->files_of( $own, (array) wp_get_attachment_metadata( $post_id, true ) ) as $f ) {
-			$this->protect[] = wp_normalize_path( $up['basedir'] . '/' . $f );
+			$protected_file = Royals_WebP_Converter::upload_path( $f );
+			if ( $protected_file ) { $this->protect[] = wp_normalize_path( $protected_file ); }
 		}
 		// Die gesicherten eigenen Dateien des Alias werden mit ihm endgueltig geloescht.
 		$log = get_post_meta( $post_id, self::META_LOG, true );
 		foreach ( (array) ( is_array( $log ) ? $log['moved'] ?? array() : array() ) as $rel ) {
-			$bak = $up['basedir'] . '/' . Royals_WebP_Converter::BACKUP_DIR . '/' . self::BACKUP_SUB . '/' . $rel;
-			if ( file_exists( $bak ) ) {
+			$bak = Royals_WebP_Converter::upload_path( Royals_WebP_Converter::BACKUP_DIR . '/' . self::BACKUP_SUB . '/' . $rel );
+			if ( $bak && file_exists( $bak ) ) {
 				@unlink( $bak ); // phpcs:ignore -- wp_delete_file() liefe durch den eigenen Schutzfilter.
 			}
 		}
@@ -1082,17 +1089,17 @@ final class Royals_WebP_Duplicates {
 		$keep = (int) get_post_meta( $post->ID, Royals_WebP_Converter::META_ALIAS, true );
 		$html = '';
 		if ( $keep ) {
-			$html = sprintf( 'Dieser Eintrag ist mit <a href="%s">#%d</a> zusammengeführt und zeigt dessen Datei. <a href="%s">Zurücknehmen</a>', esc_url( (string) get_edit_post_link( $keep ) ), $keep, esc_url( $page . '#zusammengefuehrt' ) );
+			$html = sprintf( __( 'Dieser Eintrag ist mit <a href="%s">#%d</a> zusammengeführt und zeigt dessen Datei. <a href="%s">Zurücknehmen</a>', 'wp-webp-konverter' ), esc_url( (string) get_edit_post_link( $keep ) ), $keep, esc_url( $page . '#zusammengefuehrt' ) );
 		} else {
 			$aliases = (array) get_post_meta( $post->ID, self::META_ALIASES, true );
 			$aliases = array_filter( array_map( 'intval', $aliases ) );
 			if ( $aliases ) {
-				$html = sprintf( '%d zusammengeführte Kopie(n) zeigen auf dieses Bild. Löschen ist gesperrt, bis sie <a href="%s">zurückgenommen</a> sind.', count( $aliases ), esc_url( $page . '#zusammengefuehrt' ) );
+				$html = sprintf( __( '%d zusammengeführte Kopie(n) zeigen auf dieses Bild. Löschen ist gesperrt, bis sie <a href="%s">zurückgenommen</a> sind.', 'wp-webp-konverter' ), count( $aliases ), esc_url( $page . '#zusammengefuehrt' ) );
 			}
 		}
 		if ( $html ) {
 			$fields['royals_dupes'] = array(
-				'label'         => 'Bild-Duplikate',
+				'label'         => __( 'Bild-Duplikate', 'wp-webp-konverter' ),
 				'input'         => 'html',
 				'html'          => '<p style="margin:0">' . $html . '</p>',
 				'show_in_edit'  => true,
@@ -1104,11 +1111,14 @@ final class Royals_WebP_Duplicates {
 
 	/* ------------------------------------------------------------------ Ajax */
 
-	private function guard() {
+	private function guard( $lock = false ) {
 		if ( ! current_user_can( Royals_WebP_Converter::cap() ) ) {
-			wp_send_json_error( 'Keine Berechtigung', 403 );
+			wp_send_json_error( __( 'Keine Berechtigung', 'wp-webp-konverter' ), 403 );
 		}
 		check_ajax_referer( Royals_WebP_Converter::NONCE, 'nonce' );
+		if ( $lock && ! Royals_WebP_Converter::take_lock( get_current_user_id() ) ) { // gleiche Sperre wie Umstellen/Rueckgaengig
+			wp_send_json_error( __( 'Ein anderer Lauf ist bereits aktiv.', 'wp-webp-konverter' ), 409 );
+		}
 		@set_time_limit( 120 ); // phpcs:ignore
 		if ( function_exists( 'wp_raise_memory_limit' ) ) {
 			wp_raise_memory_limit( 'image' );
@@ -1127,11 +1137,12 @@ final class Royals_WebP_Duplicates {
 	}
 
 	public function ajax_merge() {
-		$this->guard();
+		$this->guard( true );
 		$keep = isset( $_POST['keep'] ) ? absint( $_POST['keep'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing
 		$dups = isset( $_POST['dups'] ) ? array_filter( array_map( 'absint', explode( ',', sanitize_text_field( wp_unslash( $_POST['dups'] ) ) ) ) ) : array(); // phpcs:ignore WordPress.Security.NonceVerification.Missing
 		$out  = array();
 		foreach ( $dups as $dup ) {
+			Royals_WebP_Converter::heartbeat();
 			$out[] = $this->merge( $keep, $dup );
 		}
 		wp_send_json_success( array( 'items' => $out ) );
@@ -1156,11 +1167,12 @@ final class Royals_WebP_Duplicates {
 	}
 
 	public function ajax_undo() {
-		$this->guard();
+		$this->guard( true );
 		$id  = isset( $_POST['id'] ) ? sanitize_key( wp_unslash( $_POST['id'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing
 		$ids = 'all' === $id ? $this->aliases( 10 ) : array( absint( $id ) );
 		$out = array();
 		foreach ( array_filter( $ids ) as $dup ) {
+			Royals_WebP_Converter::heartbeat();
 			$out[] = $this->undo( $dup );
 		}
 		wp_send_json_success( array( 'items' => $out, 'remaining' => 'all' === $id ? count( $this->aliases() ) : 0 ) );
@@ -1169,7 +1181,7 @@ final class Royals_WebP_Duplicates {
 	/* ------------------------------------------------------------------ Seite */
 
 	public function menu() {
-		add_media_page( 'Bild-Duplikate', 'Bild-Duplikate', Royals_WebP_Converter::cap(), self::PAGE, array( $this, 'page' ) );
+		add_media_page( __( 'Bild-Duplikate', 'wp-webp-konverter' ), __( 'Bild-Duplikate', 'wp-webp-konverter' ), Royals_WebP_Converter::cap(), self::PAGE, array( $this, 'page' ) );
 	}
 
 	private function card( $id, $keep, $gi ) {
@@ -1182,16 +1194,49 @@ final class Royals_WebP_Duplicates {
 		?>
 		<label class="rd-item<?php echo $id === $keep ? ' is-keep' : ''; ?>">
 			<span class="rd-thumb"><?php echo wp_get_attachment_image( $id, 'medium', false, array( 'loading' => 'lazy', 'alt' => '' ) ); ?></span>
-			<span class="rd-radio"><input type="radio" name="keep-<?php echo (int) $gi; ?>" value="<?php echo (int) $id; ?>" <?php checked( $id, $keep ); ?>> behalten</span>
+			<span class="rd-radio"><input type="radio" name="keep-<?php echo (int) $gi; ?>" value="<?php echo (int) $id; ?>" <?php checked( $id, $keep ); ?>> <?php esc_html_e( 'behalten', 'wp-webp-konverter' ); ?></span>
 			<span class="rd-meta">
 				<strong><?php echo esc_html( (int) ( $m['width'] ?? 0 ) . '×' . (int) ( $m['height'] ?? 0 ) ); ?></strong> · <?php echo esc_html( $bytes ? size_format( $bytes, $bytes < MB_IN_BYTES ? 0 : 1 ) : '–' ); ?>
 				<br><a href="<?php echo esc_url( (string) get_edit_post_link( $id ) ); ?>" target="_blank">#<?php echo (int) $id; ?> <?php echo esc_html( wp_html_excerpt( get_the_title( $id ), 32, '…' ) ); ?></a>
-				<br><?php echo esc_html( get_the_date( 'd.m.Y', $id ) ); ?> · <?php echo $use ? esc_html( sprintf( '%d× verwendet', $use ) ) : 'keine Verwendung gefunden'; ?>
+				<br><?php echo esc_html( get_the_date( 'd.m.Y', $id ) ); ?> · <?php echo $use ? esc_html( sprintf( /* translators: %d: Anzahl */ __( '%d× verwendet', 'wp-webp-konverter' ), $use ) ) : esc_html__( 'keine Verwendung gefunden', 'wp-webp-konverter' ); ?>
 				<?php if ( $par ) : ?><br><span class="rd-parent">zu: <?php echo esc_html( wp_html_excerpt( get_the_title( $par ), 34, '…' ) ); ?></span><?php endif; ?>
 			</span>
 		</label>
 		<?php
 		return ob_get_clean();
+	}
+
+	/** CSS/JS der Seite laden; Texte und Nonce per wp_localize_script. */
+	public static function enqueue_assets() {
+		$main = dirname( __DIR__ ) . '/wp-webp-konverter.php';
+		$ver  = Royals_WebP_Converter::VERSION . '.' . filemtime( dirname( __DIR__ ) . '/assets/duplicates.js' );
+		wp_enqueue_style( 'royals-dupes', plugins_url( 'assets/duplicates.css', $main ), array(), $ver );
+		wp_enqueue_script( 'royals-dupes', plugins_url( 'assets/duplicates.js', $main ), array(), $ver, true );
+		wp_localize_script( 'royals-dupes', 'royalsDupes', array(
+			'ajax'  => admin_url( 'admin-ajax.php' ),
+			'nonce' => wp_create_nonce( Royals_WebP_Converter::NONCE ),
+			'i18n'  => array(
+				'error'         => __( 'Fehler:', 'wp-webp-konverter' ),
+				'unknown'       => __( 'unbekannt', 'wp-webp-konverter' ),
+				/* translators: 1: Anzahl geprüft, 2: Gesamtzahl */
+				'checking'      => __( 'Prüfe Bilder … %1$d von %2$d', 'wp-webp-konverter' ),
+				/* translators: %d: Anzahl Gruppen */
+				'doneGroups'    => __( 'Fertig: %d Gruppen.', 'wp-webp-konverter' ),
+				'network'       => __( 'Netzwerkfehler:', 'wp-webp-konverter' ),
+				'ignored'       => __( 'als „kein Duplikat“ gemerkt', 'wp-webp-konverter' ),
+				'pickFirst'     => __( 'Bitte zuerst Gruppen ankreuzen.', 'wp-webp-konverter' ),
+				/* translators: %d: Anzahl Gruppen */
+				'confirmMerge'  => __( '%d Gruppe(n) zusammenführen? Verwendungen der Kopien werden auf das behaltene Bild umgestellt (zurücknehmbar).', 'wp-webp-konverter' ),
+				/* translators: %d: Anzahl Gruppen */
+				'mergedN'       => __( 'Fertig – %d Gruppen zusammengeführt.', 'wp-webp-konverter' ),
+				/* translators: %d: laufende Nummer */
+				'merging'       => __( 'Führe zusammen … %d', 'wp-webp-konverter' ),
+				'confirmUndoAll' => __( 'Alle Zusammenführungen zurücknehmen?', 'wp-webp-konverter' ),
+				/* translators: %d: Anzahl offen */
+				'remaining'     => __( 'noch %d …', 'wp-webp-konverter' ),
+				'done'          => __( 'Fertig.', 'wp-webp-konverter' ),
+			),
+		) );
 	}
 
 	public function page() {
@@ -1218,34 +1263,35 @@ final class Royals_WebP_Duplicates {
 		$left    = count( $this->ids_without_fp( 100000 ) );
 		?>
 		<div class="wrap royals-dupes wp-plg">
-			<h1>Bild-Duplikate</h1>
+			<h1><?php esc_html_e( 'Bild-Duplikate', 'wp-webp-konverter' ); ?></h1>
 			<?php Royals_WebP_Converter::tabs( 'dup' ); ?>
-			<p style="max-width:820px">Findet Bilder, die mehrfach hochgeladen wurden – <strong>identisch</strong> (gleiche Datei) oder <strong>ähnlich</strong> (gleiches Motiv und Seitenverhältnis, andere Pixelgröße). Beim Zusammenführen zeigen alle Verwendungen der Kopien auf den behaltenen Eintrag, die Kopien verschwinden aus der Mediathek, ihre Dateien kommen in die Sicherung. Jede Zusammenführung lässt sich unten zurücknehmen.</p>
+			<p class="rd-lead"><?php esc_html_e( 'Findet Bilder, die mehrfach hochgeladen wurden –', 'wp-webp-konverter' ); ?> <strong><?php esc_html_e( 'identisch', 'wp-webp-konverter' ); ?></strong> <?php esc_html_e( '(gleiche Datei) oder', 'wp-webp-konverter' ); ?> <strong><?php esc_html_e( 'ähnlich', 'wp-webp-konverter' ); ?></strong> <?php esc_html_e( '(gleiches Motiv und Seitenverhältnis, andere Pixelgröße). Beim Zusammenführen zeigen alle Verwendungen der Kopien auf den behaltenen Eintrag, die Kopien verschwinden aus der Mediathek, ihre Dateien kommen in die Sicherung. Jede Zusammenführung lässt sich unten zurücknehmen.', 'wp-webp-konverter' ); ?></p>
 
 			<p>
-				<button type="button" class="button button-primary" id="rd-scan"><?php echo empty( $data['time'] ) ? 'Duplikate suchen' : 'Suche aktualisieren'; ?></button>
-				<span id="rd-scan-status" class="description">
+				<button type="button" class="button button-primary" id="rd-scan"><?php echo esc_html( empty( $data['time'] ) ? __( 'Duplikate suchen', 'wp-webp-konverter' ) : __( 'Suche aktualisieren', 'wp-webp-konverter' ) ); ?></button>
+				<span id="rd-scan-status" class="description" aria-live="polite">
 					<?php if ( ! empty( $data['time'] ) ) : ?>
-						Stand <?php echo esc_html( wp_date( 'd.m.Y H:i', $data['time'] ) ); ?> · <?php echo (int) $data['scanned']; ?> Bilder geprüft<?php echo $left ? esc_html( sprintf( ' · %d neue/geänderte Bilder noch nicht geprüft', $left ) ) : ''; ?>
+						<?php esc_html_e( 'Stand', 'wp-webp-konverter' ); ?> <?php echo esc_html( wp_date( 'd.m.Y H:i', $data['time'] ) ); ?> · <?php echo (int) $data['scanned']; ?> <?php esc_html_e( 'Bilder geprüft', 'wp-webp-konverter' ); ?><?php echo $left ? esc_html( sprintf( __( ' · %d neue/geänderte Bilder noch nicht geprüft', 'wp-webp-konverter' ), $left ) ) : ''; ?>
 					<?php else : ?>
-						<?php echo (int) $images; ?> Bilder werden geprüft (dauert je nach Server 1–3 Minuten).
+						<?php echo (int) $images; ?> <?php esc_html_e( 'Bilder werden geprüft (dauert je nach Server 1–3 Minuten).', 'wp-webp-konverter' ); ?>
+
 					<?php endif; ?>
 				</span>
 			</p>
 
 			<?php if ( ! empty( $data['time'] ) ) : ?>
 			<ul class="subsubsub">
-				<li><a href="<?php echo esc_url( $base ); ?>" class="<?php echo '' === $type ? 'current' : ''; ?>">Alle <span class="count">(<?php echo (int) ( $counts['exact'] + $counts['similar'] ); ?>)</span></a> |</li>
-				<li><a href="<?php echo esc_url( $base . '&typ=exact' ); ?>" class="<?php echo 'exact' === $type ? 'current' : ''; ?>">Identisch <span class="count">(<?php echo (int) $counts['exact']; ?>)</span></a> |</li>
-				<li><a href="<?php echo esc_url( $base . '&typ=similar' ); ?>" class="<?php echo 'similar' === $type ? 'current' : ''; ?>">Ähnlich <span class="count">(<?php echo (int) $counts['similar']; ?>)</span></a></li>
+				<li><a href="<?php echo esc_url( $base ); ?>" class="<?php echo '' === $type ? 'current' : ''; ?>"><?php esc_html_e( 'Alle', 'wp-webp-konverter' ); ?> <span class="count">(<?php echo (int) ( $counts['exact'] + $counts['similar'] ); ?>)</span></a> |</li>
+				<li><a href="<?php echo esc_url( $base . '&typ=exact' ); ?>" class="<?php echo 'exact' === $type ? 'current' : ''; ?>"><?php esc_html_e( 'Identisch', 'wp-webp-konverter' ); ?> <span class="count">(<?php echo (int) $counts['exact']; ?>)</span></a> |</li>
+				<li><a href="<?php echo esc_url( $base . '&typ=similar' ); ?>" class="<?php echo 'similar' === $type ? 'current' : ''; ?>"><?php esc_html_e( 'Ähnlich', 'wp-webp-konverter' ); ?> <span class="count">(<?php echo (int) $counts['similar']; ?>)</span></a></li>
 			</ul>
 			<br class="clear">
-			<p><?php echo (int) ( $counts['exact'] + $counts['similar'] ); ?> Gruppen mit <?php echo (int) $extra; ?> überzähligen Einträgen. Vorgeschlagen wird jeweils das größte Bild (bei Gleichstand das meistverwendete). Identische Gruppen sind vorausgewählt, ähnliche bitte prüfen und ankreuzen.</p>
+			<p><?php echo (int) ( $counts['exact'] + $counts['similar'] ); ?> <?php esc_html_e( 'Gruppen mit', 'wp-webp-konverter' ); ?> <?php echo (int) $extra; ?> <?php esc_html_e( 'überzähligen Einträgen. Vorgeschlagen wird jeweils das größte Bild (bei Gleichstand das meistverwendete). Identische Gruppen sind vorausgewählt, ähnliche bitte prüfen und ankreuzen.', 'wp-webp-konverter' ); ?></p>
 
 			<?php if ( $show ) : ?>
 			<div class="rd-bar">
-				<label><input type="checkbox" id="rd-all"> alle auf dieser Seite auswählen</label>
-				<button type="button" class="button button-primary" id="rd-merge">Ausgewählte zusammenführen</button>
+				<label><input type="checkbox" id="rd-all"> <?php esc_html_e( 'alle auf dieser Seite auswählen', 'wp-webp-konverter' ); ?></label>
+				<button type="button" class="button button-primary" id="rd-merge"><?php esc_html_e( 'Ausgewählte zusammenführen', 'wp-webp-konverter' ); ?></button>
 				<span id="rd-merge-status" aria-live="polite"></span>
 			</div>
 			<div class="rd-groups">
@@ -1256,10 +1302,10 @@ final class Royals_WebP_Duplicates {
 					?>
 					<fieldset class="rd-group" data-ids="<?php echo esc_attr( implode( ',', $g['ids'] ) ); ?>" data-gi="<?php echo (int) $gi; ?>"> <?php // nosemgrep: php.lang.security.injection.echoed-request.echoed-request -- Ausgabe ist escaped (esc_attr/esc_html/int) ?>
 						<legend>
-							<label><input type="checkbox" class="rd-pick" <?php checked( 'exact' === $g['type'] ); ?>> zusammenführen</label>
-							<span class="rd-badge rd-badge--<?php echo esc_attr( $g['type'] ); ?>"><?php echo 'exact' === $g['type'] ? 'identisch' : 'ähnlich'; ?></span>
-							<span class="rd-count"><?php echo count( $g['ids'] ); ?> Einträge</span> <?php // nosemgrep: php.lang.security.injection.echoed-request.echoed-request -- Ausgabe ist escaped (esc_attr/esc_html/int) ?>
-							<button type="button" class="button-link rd-ignore">kein Duplikat</button>
+							<label><input type="checkbox" class="rd-pick" <?php checked( 'exact' === $g['type'] ); ?>> <?php esc_html_e( 'zusammenführen', 'wp-webp-konverter' ); ?></label>
+							<span class="rd-badge rd-badge--<?php echo esc_attr( $g['type'] ); ?>"><?php echo esc_html( 'exact' === $g['type'] ? __( 'identisch', 'wp-webp-konverter' ) : __( 'ähnlich', 'wp-webp-konverter' ) ); ?></span>
+							<span class="rd-count"><?php echo count( $g['ids'] ); ?> <?php esc_html_e( 'Einträge', 'wp-webp-konverter' ); ?></span> <?php // nosemgrep: php.lang.security.injection.echoed-request.echoed-request -- Ausgabe ist escaped (esc_attr/esc_html/int) ?>
+							<button type="button" class="button-link rd-ignore"><?php esc_html_e( 'kein Duplikat', 'wp-webp-konverter' ); ?></button>
 							<span class="rd-result"></span>
 						</legend>
 						<div class="rd-items">
@@ -1274,22 +1320,23 @@ final class Royals_WebP_Duplicates {
 				<?php endforeach; ?>
 			</div>
 			<?php if ( $pages > 1 ) : ?>
-				<p class="rd-pages">Seite:
+				<p class="rd-pages"><?php esc_html_e( 'Seite:', 'wp-webp-konverter' ); ?>
+
 				<?php for ( $p = 1; $p <= $pages; $p++ ) : ?>
 					<?php if ( $p === $paged ) : ?><strong><?php echo (int) $p; ?></strong><?php else : ?><a href="<?php echo esc_url( add_query_arg( array( 'paged' => $p, 'typ' => $type ?: null ), $base ) ); ?>"><?php echo (int) $p; ?></a><?php endif; ?> <?php // nosemgrep: php.lang.security.injection.echoed-request.echoed-request -- Ausgabe ist escaped (esc_attr/esc_html/int) ?>
 				<?php endfor; ?>
 				</p>
 			<?php endif; ?>
 			<?php else : ?>
-				<p><strong>Keine Duplikate gefunden.</strong></p>
+				<p><strong><?php esc_html_e( 'Keine Duplikate gefunden.', 'wp-webp-konverter' ); ?></strong></p>
 			<?php endif; ?>
 			<?php endif; ?>
 
-			<h2 id="zusammengefuehrt">Zusammengeführt (<?php echo count( $aliases ); ?>)</h2>
+			<h2 id="zusammengefuehrt"><?php esc_html_e( 'Zusammengeführt (', 'wp-webp-konverter' ); ?><?php echo count( $aliases ); ?>)</h2>
 			<?php if ( $aliases ) : ?>
-				<p><button type="button" class="button" id="rd-undo-all">Alle zurücknehmen</button> <span id="rd-undo-status" aria-live="polite"></span></p>
-				<table class="widefat striped" style="max-width:820px">
-					<thead><tr><th>Kopie</th><th>zeigt auf</th><th>wann</th><th></th></tr></thead>
+				<p><button type="button" class="button" id="rd-undo-all"><?php esc_html_e( 'Alle zurücknehmen', 'wp-webp-konverter' ); ?></button> <span id="rd-undo-status" aria-live="polite"></span></p>
+				<table class="widefat striped rd-table">
+					<thead><tr><th><?php esc_html_e( 'Kopie', 'wp-webp-konverter' ); ?></th><th><?php esc_html_e( 'zeigt auf', 'wp-webp-konverter' ); ?></th><th><?php esc_html_e( 'wann', 'wp-webp-konverter' ); ?></th><th></th></tr></thead>
 					<tbody>
 					<?php foreach ( array_slice( $aliases, 0, 200 ) as $a ) : ?>
 						<?php $log = get_post_meta( $a, self::META_LOG, true ); ?>
@@ -1297,111 +1344,16 @@ final class Royals_WebP_Duplicates {
 							<td>#<?php echo (int) $a; ?> <?php echo esc_html( wp_html_excerpt( get_the_title( $a ), 40, '…' ) ); ?><br><code><?php echo esc_html( is_array( $log ) ? basename( (string) $log['old_file'] ) : '' ); ?></code></td>
 							<td><?php $k = (int) get_post_meta( $a, Royals_WebP_Converter::META_ALIAS, true ); ?><a href="<?php echo esc_url( (string) get_edit_post_link( $k ) ); ?>">#<?php echo (int) $k; ?> <?php echo esc_html( wp_html_excerpt( get_the_title( $k ), 40, '…' ) ); ?></a></td>
 							<td><?php echo is_array( $log ) ? esc_html( wp_date( 'd.m.Y H:i', (int) $log['time'] ) ) : ''; ?></td>
-							<td><button type="button" class="button-link rd-undo" data-id="<?php echo (int) $a; ?>">zurücknehmen</button></td>
+							<td><button type="button" class="button-link rd-undo" data-id="<?php echo (int) $a; ?>"><?php esc_html_e( 'zurücknehmen', 'wp-webp-konverter' ); ?></button></td>
 						</tr>
 					<?php endforeach; ?>
 					</tbody>
 				</table>
 			<?php else : ?>
-				<p>Noch nichts zusammengeführt.</p>
+				<p><?php esc_html_e( 'Noch nichts zusammengeführt.', 'wp-webp-konverter' ); ?></p>
 			<?php endif; ?>
 			<?php Royals_WebP_Converter::fuss(); ?>
 		</div>
-		<style>
-			.royals-dupes .rd-bar{display:flex;gap:16px;align-items:center;margin:12px 0;position:sticky;top:32px;background:#f0f0f1;padding:8px 0;z-index:5}
-			.royals-dupes .rd-groups{display:flex;flex-direction:column;gap:14px;max-width:1200px}
-			.royals-dupes .rd-group{background:#fff;border:1px solid #dcdcde;border-radius:4px;padding:8px 12px 12px;margin:0}
-			.royals-dupes .rd-group legend{display:flex;gap:12px;align-items:center;padding:0 6px;font-weight:600}
-			.royals-dupes .rd-group.is-done{opacity:.55}
-			.royals-dupes .rd-items{display:flex;flex-wrap:wrap;gap:12px}
-			.royals-dupes .rd-item{width:210px;border:2px solid transparent;border-radius:4px;padding:6px;cursor:pointer;display:flex;flex-direction:column;gap:4px}
-			.royals-dupes .rd-item.is-keep{border-color:#2271b1;background:#f0f6fc}
-			.royals-dupes .rd-thumb{display:flex;align-items:center;justify-content:center;height:140px;background:repeating-conic-gradient(#f6f7f7 0 25%,#fff 0 50%) 50%/16px 16px}
-			.royals-dupes .rd-thumb img{max-width:100%;max-height:140px;width:auto;height:auto}
-			.royals-dupes .rd-meta{font-size:12px;line-height:1.5;color:#50575e;word-break:break-word}
-			.royals-dupes .rd-parent{color:#787c82}
-			.royals-dupes .rd-badge{font-size:11px;padding:1px 8px;border-radius:10px;font-weight:600}
-			.royals-dupes .rd-badge--exact{background:#d1e7dd;color:#0f5132}
-			.royals-dupes .rd-badge--similar{background:#fff3cd;color:#664d03}
-			.royals-dupes .rd-count{font-weight:400;color:#646970}
-			.royals-dupes .rd-result{font-weight:400}
-			.royals-dupes .rd-pages a,.royals-dupes .rd-pages strong{margin:0 4px}
-		</style>
-		<script>
-		(function(){
-			var ajax = <?php echo wp_json_encode( admin_url( 'admin-ajax.php' ) ); ?>, nonce = <?php echo wp_json_encode( $nonce ); ?>;
-			var $ = function(s, c){ return (c||document).querySelector(s); }, $$ = function(s, c){ return Array.prototype.slice.call((c||document).querySelectorAll(s)); };
-			function post(action, data){ var fd = new FormData(); fd.append('action', action); fd.append('nonce', nonce); Object.keys(data||{}).forEach(function(k){ fd.append(k, data[k]); }); return fetch(ajax, {method:'POST', credentials:'same-origin', body:fd}).then(function(r){ return r.json(); }); }
-
-			var scan = $('#rd-scan');
-			scan.addEventListener('click', function(){
-				scan.disabled = true;
-				var st = $('#rd-scan-status');
-				(function step(){
-					post('royals_dupes_scan').then(function(d){
-						if(!d.success){ st.textContent = 'Fehler: ' + (d.data||'unbekannt'); scan.disabled = false; return; }
-						if(d.data.phase === 'fp'){ st.textContent = 'Prüfe Bilder … ' + (d.data.total - d.data.left) + ' von ' + d.data.total; step(); return; }
-						st.textContent = 'Fertig: ' + d.data.groups + ' Gruppen.'; location.reload();
-					}).catch(function(e){ st.textContent = 'Netzwerkfehler: ' + e; scan.disabled = false; });
-				})();
-			});
-
-			$$('.rd-item input[type=radio]').forEach(function(r){
-				r.addEventListener('change', function(){ var g = r.closest('.rd-group'); $$('.rd-item', g).forEach(function(i){ i.classList.toggle('is-keep', $('input', i).checked); }); });
-			});
-			var all = $('#rd-all');
-			if(all){ all.addEventListener('change', function(){ $$('.rd-group:not(.is-done) .rd-pick').forEach(function(c){ c.checked = all.checked; }); }); }
-
-			$$('.rd-ignore').forEach(function(b){
-				b.addEventListener('click', function(){
-					var g = b.closest('.rd-group');
-					post('royals_dupes_ignore', {ids: g.dataset.ids}).then(function(d){ if(d.success){ g.classList.add('is-done'); $('.rd-pick', g).checked = false; $('.rd-result', g).textContent = 'als „kein Duplikat“ gemerkt'; } });
-				});
-			});
-
-			var merge = $('#rd-merge');
-			if(merge){ merge.addEventListener('click', function(){
-				var todo = $$('.rd-group:not(.is-done)').filter(function(g){ return $('.rd-pick', g).checked; });
-				if(!todo.length){ alert('Bitte zuerst Gruppen ankreuzen.'); return; }
-				if(!confirm(todo.length + ' Gruppe(n) zusammenführen? Verwendungen der Kopien werden auf das behaltene Bild umgestellt (zurücknehmbar).')) return;
-				merge.disabled = true;
-				var st = $('#rd-merge-status'), n = 0;
-				(function next(){
-					var g = todo.shift();
-					if(!g){ st.textContent = 'Fertig – ' + n + ' Gruppen zusammengeführt.'; setTimeout(function(){ location.reload(); }, 1200); return; }
-					var keep = ($('input[type=radio]:checked', g)||{}).value;
-					var dups = g.dataset.ids.split(',').filter(function(id){ return id !== keep; });
-					st.textContent = 'Führe zusammen … ' + (n+1);
-					post('royals_dupes_merge', {keep: keep, dups: dups.join(',')}).then(function(d){
-						var ok = d.success && d.data.items.every(function(i){ return i.status === 'ok'; });
-						$('.rd-result', g).textContent = d.success ? d.data.items.map(function(i){ return '#' + i.id + ' ' + i.msg; }).join(' · ') : ('Fehler: ' + d.data);
-						if(ok){ g.classList.add('is-done'); n++; }
-						next();
-					}).catch(function(e){ $('.rd-result', g).textContent = 'Netzwerkfehler: ' + e; next(); });
-				})();
-			}); }
-
-			$$('.rd-undo').forEach(function(b){
-				b.addEventListener('click', function(){
-					b.disabled = true;
-					post('royals_dupes_undo', {id: b.dataset.id}).then(function(d){ b.closest('tr').querySelector('td:nth-child(3)').textContent = d.success ? d.data.items[0].msg : 'Fehler'; b.remove(); });
-				});
-			});
-			var undoAll = $('#rd-undo-all');
-			if(undoAll){ undoAll.addEventListener('click', function(){
-				if(!confirm('Alle Zusammenführungen zurücknehmen?')) return;
-				undoAll.disabled = true;
-				var st = $('#rd-undo-status');
-				(function step(){
-					post('royals_dupes_undo', {id: 'all'}).then(function(d){
-						if(!d.success){ st.textContent = 'Fehler'; return; }
-						st.textContent = 'noch ' + d.data.remaining + ' …';
-						if(d.data.remaining > 0 && d.data.items.length){ step(); } else { st.textContent = 'Fertig.'; setTimeout(function(){ location.reload(); }, 1000); }
-					});
-				})();
-			}); }
-		})();
-		</script>
 		<?php
 	}
 

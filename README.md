@@ -1,5 +1,14 @@
 # WP WebP-Konverter
 
+## Version 1.4.0
+
+- Sicherungsordner werden mit `.htaccess` (Apache 2.2/2.4) und `index.php` geschützt. Nginx benötigt eine entsprechende serverseitige Zugriffssperre.
+- Bulk-Umstellung, Wiederherstellung und Größenlauf verwenden eine gemeinsame Sperre und ein Zeitbudget. Sicherungsordner bestehender Installationen werden beim nächsten WordPress-Zugriff ergänzt.
+- Upload-Optionen: Original behalten, WebP nur bei kleinerer Datei verwenden und PNG mit Imagick verlustfrei als WebP schreiben. Die vorhandene Qualitätseinstellung und alte Optionsnamen bleiben erhalten.
+- Neue Rückgängig-Datensätze liegen als `_royals_webp_undo` am Bild; `royals_webp_log` bleibt als Migrationsquelle lesbar.
+- `uninstall.php` entfernt Plugin-Einstellungen und Metadaten über alle Websites einer Multisite. Sicherungen bleiben erhalten, außer „Sicherungen bei Deinstallation löschen“ wurde zuvor ausdrücklich eingeschaltet.
+- Fortschritt enthält ARIA-Statusangaben; das Konverter-Skript liegt in `assets/converter.js`.
+
 (bis 1.2.0 „Royals WebP-Konverter“)
 
 Eigenes Plugin für jede WordPress-Seite (getestet mit Vereinsseite und WooCommerce-Shop). Keine externen Aufrufe; einzige Fremdbibliothek ist Mediabunny (MPL-2.0, lokal unter `assets/vendor/mediabunny/`) für Videos im Browser.
@@ -41,6 +50,7 @@ Eigenes Plugin für jede WordPress-Seite (getestet mit Vereinsseite und WooComme
 | Postmeta | `_royals_video` (Video: source upload/bestand, orig, backup, file, bytes, time, settings, stats), `_royals_video_poster` (Standbild → Video), `_royals_webp_converted`, `_royals_fp` (Fingerabdruck), `_royals_alias_of` / `_royals_merge_log` (Kopie), `_royals_aliases` (Original) |
 | Sicherung | `uploads/royals-webp-backup/` (Umstellung), `uploads/royals-webp-backup/duplikate/` (zusammengeführte Kopien), `uploads/royals-webp-backup/videos/` (Video-Originale) |
 | Recht | `royals_webp_capability` (Standard `manage_options`; Royals Gruppen & Rechte: Bereich „WebP-Konverter“), gilt für beide Seiten und alle Ajax-Aktionen (mit Nonce). Ausnahme: Verkleinern beim Upload und `royals_webp_video_attach` (Standbild + Werte) dürfen alle mit `upload_files`, die den Anhang bearbeiten dürfen (eigene Nonce `royals_webp_video_up`) |
+| Rückgängig | Neue Bestands- und Upload-Sicherungen unter `_royals_webp_undo`; alte `royals_webp_log`-Einträge werden beim Lesen schrittweise übernommen. |
 | Filter | `royals_webp_capability`, `royals_webp_convert_upload` (bool, Umwandlung je Upload abschalten) |
 | Ausblenden | Aliase fehlen in Mediathek (Raster/Liste), Medien-Dialog und REST-Medienliste (außer bei `include`) |
 
